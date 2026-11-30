@@ -23,8 +23,8 @@
       "description": "Standalone Hubitat Elevation driver for the Ecovacs GOAT A3000 robotic lawnmower via Home Assistant's local WebSocket API (subscribe_entities), featuring zero-config entity auto-discovery, real-time state push, Imperial/Metric unit conversion, extended diagnostics, and per-zone mowing.",
       "tags": [
         "LAN",
-		"Monitoring",
-		"Integrations",
+        "Monitoring",
+        "Integrations",
         "Appliances"
       ]
     },
@@ -139,6 +139,19 @@
         "Tools & Utilities"
       ],
       "id": "fc591262-b4f6-43ad-9f22-6f3ac349227d"
+    },
+    {
+      "name": "Alexa Ring Location & Dashboard Sync",
+      "category": "Safety & Security",
+      "location": "https://raw.githubusercontent.com/KurtSanders/Hubitat-Ring-Alarm-Display-Dashboard/main/packageManifest.json",
+      "description": "Parent app and child display device that syncs Ring Alarm modes from Alexa virtual switches (or Ring Location) to a color-coded Hubitat Dashboard tile and optional Ring Location device.",
+      "tags": [
+        "Dashboards",
+        "Safety & Security",
+        "Monitoring",
+        "Tools & Utilities"
+      ],
+      "id": "7b3e8c4a-9d12-4f6a-8e3b-5a9c1d2e4f7b"
     }
   ]
 }
