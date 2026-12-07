@@ -15,7 +15,7 @@ import groovy.transform.Field
 @Field static final String APP_NAME        = 'Mailbox Watcher & Notifier'
 @Field static final String NAMESPACE       = 'kurtsanders'
 @Field static final String AUTHOR_NAME     = 'Kurt Sanders'
-@Field static final String VERSION         = '1.1.0'
+@Field static final String VERSION         = '1.1.1'
 @Field static final String CHILD_DRIVER    = 'Mailbox Watcher Child'
 @Field static final String STATUS_HAS_MAIL = 'You have mail'
 @Field static final String STATUS_NO_MAIL  = 'No mail'
@@ -52,7 +52,11 @@ def pageMain() {
     ) {
         def child = getMailboxChildDevice()
         String currentStatus = child?.currentValue('mailStatus') ?: STATUS_NO_MAIL
-        String statusColor   = (currentStatus == STATUS_HAS_MAIL) ? '#d9534f' : '#2e7d32'
+        boolean hasMail      = (currentStatus == STATUS_HAS_MAIL)
+        String headerBg      = hasMail ? '#c62828' : '#2e7d32'
+        String cardBg        = hasMail ? '#fff8f8' : '#f4fbf4'
+        String borderColor   = hasMail ? '#ef9a9a' : '#a5d6a7'
+        String statusIcon    = hasMail ? '&#128236;' : '&#128237;'
         String lastDelivered = child?.currentValue('lastDelivered') ?: 'Never'
         String lastCollected = child?.currentValue('lastCollected') ?: 'Never'
 
@@ -63,21 +67,21 @@ def pageMain() {
                 String windowText = (settings.deliveryStartTime && settings.deliveryEndTime)
                     ? "${formatTimeSetting(settings.deliveryStartTime)} – ${formatTimeSetting(settings.deliveryEndTime)}"
                     : 'Not configured'
+                String contactState = settings.mailboxContact.currentValue('contact') ?: 'unknown'
+                String badgeBg      = (contactState == 'open') ? '#e65100' : '#455a64'
                 String notifySummary = buildNotificationSummary()
-                String html = """
-                    <div style='padding:10px;border:1px solid #ccc;border-radius:6px;background:#f9f9f9;'>
-                        <div style='font-size:1.3em;font-weight:bold;color:${statusColor};'>${currentStatus}</div>
-                        <div style='margin-top:6px;font-size:0.95em;'>
-                            <b>Contact Sensor:</b> ${settings.mailboxContact.displayName} (${settings.mailboxContact.currentValue('contact') ?: 'unknown'})<br>
-                            <b>Expected Delivery Window:</b> ${windowText}<br>
-                            <b>Last Mail Delivered:</b> ${lastDelivered}<br>
-                            <b>Last Mail Collected:</b> ${lastCollected}<br>
-                            <b>Notifications:</b> ${notifySummary}
-                        </div>
-                    </div>
-                """
+                String html = "<div style='border:1px solid ${borderColor};border-radius:8px;overflow:hidden;background:${cardBg};box-shadow:0 1px 3px rgba(0,0,0,0.08);margin-bottom:8px;'>" +
+                    "<div style='background:${headerBg};color:#ffffff;padding:10px 14px;font-size:1.25em;font-weight:700;'>${statusIcon}&nbsp;&nbsp;${currentStatus}</div>" +
+                    "<table style='width:100%;border-collapse:collapse;font-size:0.95em;'>" +
+                    "<tr style='border-bottom:1px solid #e0e0e0;'><td style='padding:7px 14px;font-weight:600;color:#444;width:220px;'>Contact Sensor</td><td style='padding:7px 14px;'>${settings.mailboxContact.displayName} <span style='display:inline-block;padding:1px 8px;border-radius:10px;background:${badgeBg};color:#fff;font-size:0.85em;font-weight:600;'>${contactState}</span></td></tr>" +
+                    "<tr style='border-bottom:1px solid #e0e0e0;'><td style='padding:7px 14px;font-weight:600;color:#444;'>Expected Delivery Window</td><td style='padding:7px 14px;'>${windowText}</td></tr>" +
+                    "<tr style='border-bottom:1px solid #e0e0e0;'><td style='padding:7px 14px;font-weight:600;color:#444;'>Last Mail Delivered</td><td style='padding:7px 14px;'>${lastDelivered}</td></tr>" +
+                    "<tr style='border-bottom:1px solid #e0e0e0;'><td style='padding:7px 14px;font-weight:600;color:#444;'>Last Mail Collected</td><td style='padding:7px 14px;'>${lastCollected}</td></tr>" +
+                    "<tr><td style='padding:7px 14px;font-weight:600;color:#444;'>Notifications</td><td style='padding:7px 14px;'>${notifySummary}</td></tr>" +
+                    "</table></div>"
                 paragraph html
-                input name: 'btnToggleMail', type: 'button', title: (currentStatus == STATUS_HAS_MAIL) ? 'Reset to "No mail"' : 'Set to "You have mail"'
+                input name: 'btnToggleMail', type: 'button', title: hasMail ? 'Manual Override: Reset to "No mail"' : 'Manual Override: Set to "You have mail"'
+                paragraph fmtDesc('Use the button above to manually toggle or test the child device state without opening the mailbox.')
             }
         }
 
@@ -109,7 +113,7 @@ def pageConfigure() {
                 description: fmtDesc('Which contact state indicates the mailbox was opened?'),
                 options: ['open': 'Contact Opens (Default)', 'closed': 'Contact Closes'], defaultValue: 'open', required: true
             input name: 'childDeviceLabel', type: 'text', title: fmtTitle('Child Device Name'),
-                description: fmtDesc('Display name for the virtual mailbox status child device.'), defaultValue: 'Mailbox Status', required: true
+                description: 'Display name for the virtual mailbox status child device.', defaultValue: 'Mailbox Status', required: true
         }
 
         section(sectionHeader('Expected Mail Delivery Time Window')) {
@@ -121,7 +125,7 @@ def pageConfigure() {
                 options: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
                 multiple: true, required: false
             input name: 'cooldownSeconds', type: 'number', title: fmtTitle('Debounce Cooldown (Seconds)'),
-                description: fmtDesc('Minimum seconds after mail delivery before opening the mailbox again resets it to "No mail" (prevents double-open from the mailman).'),
+                description: 'Seconds after delivery before another open resets to "No mail" (prevents double-open)',
                 defaultValue: 30, range: '0..3600', required: true
         }
 
@@ -143,11 +147,19 @@ def pageNotifications() {
             input name: 'pushDevices', type: 'capability.notification', title: fmtTitle('Push Notification Devices'),
                 description: fmtDesc('Mobile app, Pushover, or other notification devices.'), multiple: true, required: false
             input name: 'ttsDevices', type: 'capability.speechSynthesis', title: fmtTitle('Speech / TTS Devices'),
-                description: fmtDesc('Echo Speaks, Google Home, Sonos, or other speech synthesis devices.'), multiple: true, required: false
+                description: fmtDesc('Echo Speaks, Google Home, Sonos, or other speech synthesis devices.'), multiple: true, required: false, submitOnChange: true
+            if (settings.ttsDevices?.any { it.hasCommand('playAnnouncementAll') }) {
+                input name: 'useEchoPlayAnnouncementAll', type: 'bool', title: fmtTitle('Echo Speaks: Use "Play Announcement All"?'),
+                    description: fmtDesc('Calls playAnnouncementAll() instead of speak() on Echo Speaks devices that support it (announces with chime on all Echo devices).'), defaultValue: false, submitOnChange: true
+                if (settings.useEchoPlayAnnouncementAll == true) {
+                    input name: 'echoAnnouncementTitle', type: 'text', title: fmtTitle('Echo Announcement Title (Optional)'),
+                        description: 'Optional Echo Show/Spot title (e.g. Mailbox)', required: false
+                }
+            }
             input name: 'audioDevices', type: 'capability.audioNotification', title: fmtTitle('Audio Notification Devices (Optional)'),
                 description: fmtDesc('Devices supporting playText() audio notifications.'), multiple: true, required: false
-            input name: 'ttsVolume', type: 'number', title: fmtTitle('TTS / Audio Volume Override (Optional)'),
-                description: fmtDesc('Set volume (1-100) before speaking, if supported by the device.'), range: '1..100', required: false
+            input name: 'ttsVolume', type: 'number', title: fmtTitle('TTS / Audio Volume Level (1–100, Optional)'),
+                description: '1-100 (e.g. 50), or leave blank for current volume', range: '1..100', required: false
             input name: 'includeHubName', type: 'bool', title: fmtTitle("Include Hub Name in Push Messages (${location.name})?"), defaultValue: false
         }
 
@@ -184,7 +196,7 @@ def pageNotifications() {
                 input name: 'reminderTts', type: 'bool', title: fmtTitle('Send reminders via TTS / Audio?'), defaultValue: true
             }
             input name: 'dailyReminderTime', type: 'time', title: fmtTitle('Daily Uncollected Mail Check Time (Optional)'),
-                description: fmtDesc('Send a reminder at this time each day if mail is still in the mailbox (e.g., next morning at 8:00 AM).'), required: false
+                description: 'Send a reminder at this time each day if mail is still uncollected (e.g. 8:00 AM)', required: false
             if (settings.enableReminders == true || settings.dailyReminderTime) {
                 input name: 'reminderMessage', type: 'text', title: fmtTitle('Reminder Message'),
                     defaultValue: 'Reminder: You still have mail in the mailbox (delivered %deliveredTime%).', required: false
@@ -198,7 +210,7 @@ def pageNotifications() {
                 input name: 'presenceSensors', type: 'capability.presenceSensor', title: fmtTitle('Presence Sensors to Watch'),
                     multiple: true, required: true
                 input name: 'arrivalDelaySeconds', type: 'number', title: fmtTitle('Delay After Arrival (Seconds)'),
-                    description: fmtDesc('Wait this many seconds after arrival before announcing.'), defaultValue: 15, range: '0..300', required: true
+                    description: 'Seconds to wait after arrival before announcing (default 15)', defaultValue: 15, range: '0..300', required: true
                 input name: 'arrivalMessage', type: 'text', title: fmtTitle('Arrival Announcement Message'),
                     defaultValue: 'Welcome home! You have mail in the mailbox.', required: false
             }
@@ -208,7 +220,7 @@ def pageNotifications() {
             input name: 'allowedModes', type: 'mode', title: fmtTitle('Only send notifications in these modes (Optional)'),
                 multiple: true, required: false
             input name: 'quietStartTime', type: 'time', title: fmtTitle('Quiet Hours Start (Optional)'),
-                description: fmtDesc('Suppresses TTS/Audio alerts during quiet hours.'), required: false
+                description: 'Suppresses TTS/Audio alerts during quiet hours', required: false
             input name: 'quietEndTime', type: 'time', title: fmtTitle('Quiet Hours End (Optional)'), required: false
             input name: 'quietSuppressPush', type: 'bool', title: fmtTitle('Also suppress Push notifications during Quiet Hours?'), defaultValue: false
             input name: 'pauseSwitch', type: 'capability.switch', title: fmtTitle('Pause Notifications Switch (Optional)'),
@@ -552,9 +564,19 @@ private void sendNotifications(String msg, Boolean sendPush = true, Boolean send
             logDebug 'Suppressing TTS/Audio notification during Quiet Hours.'
         } else {
             Integer vol = settings.ttsVolume as Integer
+            Boolean useEchoAll = (settings.useEchoPlayAnnouncementAll == true)
+            String echoTitle = settings.echoAnnouncementTitle?.trim()
             settings.ttsDevices?.each { dev ->
                 if (vol != null && dev.hasCommand('setVolume')) dev.setVolume(vol)
-                dev.speak(msg)
+                if (useEchoAll && dev.hasCommand('playAnnouncementAll')) {
+                    if (echoTitle) {
+                        dev.playAnnouncementAll(msg, echoTitle)
+                    } else {
+                        dev.playAnnouncementAll(msg)
+                    }
+                } else {
+                    dev.speak(msg)
+                }
             }
             settings.audioDevices?.each { dev ->
                 if (vol != null && dev.hasCommand('setVolume')) dev.setVolume(vol)
@@ -574,6 +596,10 @@ private String buildNotificationSummary() {
     if (settings.dailyReminderTime) parts << "Daily Check (${formatTimeSetting(settings.dailyReminderTime)})"
     if (settings.announceOnArrival == true) parts << 'Arrival Alert'
     return parts.join(', ')
+}
+
+private String getCurrentYear() {
+    return new Date().format('yyyy', location?.timeZone ?: TimeZone.getDefault())
 }
 
 private void logErr(String msg)   { if (getLogLevelInfo().level >= 1) log.error "${app.label ?: app.name}: ${msg}" }
