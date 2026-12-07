@@ -25,7 +25,7 @@ definition(
     namespace     : NAMESPACE,
     author        : AUTHOR_NAME,
     description   : 'Watches a mailbox contact sensor within an expected delivery time window, updates a child device between "You have mail" and "No mail", and handles push/TTS notifications, reminders, and arrival announcements.',
-    importUrl     : 'https://raw.githubusercontent.com/KurtSanders/HubitatPackages/main/resources/apps/Malbox-Watcher-Notifier/MailboxWatcherNotifier.groovy',
+    importUrl     : 'https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/resources/apps/Malbox-Watcher-Notifier/MailboxWatcherNotifier.groovy',
     category      : 'Convenience',
     iconUrl       : '',
     iconX2Url     : '',

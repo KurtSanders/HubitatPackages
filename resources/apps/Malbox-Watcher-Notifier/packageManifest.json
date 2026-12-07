@@ -4,8 +4,8 @@
   "version": "1.1.0",
   "minimumHEVersion": "2.3.0",
   "dateReleased": "2026-12-07",
-  "documentationLink": "https://github.com/KurtSanders/HubitatPackages/blob/main/resources/apps/Malbox-Watcher-Notifier/README.md",
-  "licenseFile": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/main/LICENSE",
+  "documentationLink": "https://github.com/KurtSanders/HubitatPackages/blob/master/resources/apps/Malbox-Watcher-Notifier/README.md",
+  "licenseFile": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/LICENSE",
   "releaseNotes": "v1.1.0: Added dedicated Notification & Reminder Settings page with Push/TTS/Audio alerts, volume override, repeat & daily uncollected mail reminders, presence arrival announcements, quiet hours, pause switch, message placeholders, and test notification button.",
   "bundles": [
     {
@@ -22,7 +22,7 @@
       "id": "9f2a4c1e-7b3d-4e8a-9c5f-1d2e3f4a5b6c",
       "name": "Mailbox Watcher & Notifier",
       "namespace": "kurtsanders",
-      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/main/resources/apps/Malbox-Watcher-Notifier/MailboxWatcherNotifier.groovy",
+      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/resources/apps/Malbox-Watcher-Notifier/MailboxWatcherNotifier.groovy",
       "required": true,
       "primary": true,
       "version": "1.1.0"
@@ -33,7 +33,7 @@
       "id": "6c8e1a3b-4d5f-4a9e-8b2c-7f1e2d3c4b5a",
       "name": "Mailbox Watcher Child",
       "namespace": "kurtsanders",
-      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/main/resources/apps/Malbox-Watcher-Notifier/MailboxWatcherChild.groovy",
+      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/resources/apps/Malbox-Watcher-Notifier/MailboxWatcherChild.groovy",
       "required": true,
       "version": "1.0.0"
     }

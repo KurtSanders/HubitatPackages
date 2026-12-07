@@ -18,7 +18,7 @@ metadata {
         name     : 'Mailbox Watcher Child',
         namespace: 'kurtsanders',
         author   : 'Kurt Sanders',
-        importUrl: 'https://raw.githubusercontent.com/KurtSanders/HubitatPackages/main/resources/apps/Malbox-Watcher-Notifier/MailboxWatcherChild.groovy'
+        importUrl: 'https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/resources/apps/Malbox-Watcher-Notifier/MailboxWatcherChild.groovy'
     ) {
         capability 'Actuator'
         capability 'Sensor'
