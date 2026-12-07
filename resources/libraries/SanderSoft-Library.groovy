@@ -10,7 +10,7 @@ library (
     name: "SanderSoft-Library",
     namespace: "kurtsanders",
     documentationLink: "https://github.com/KurtSanders/",
-    version: "0.0.7",
+    version: "0.0.8",
     disclaimer: "This core library is only for use with SanderSoft Apps and Drivers."
 )
 
@@ -56,6 +56,7 @@ private removeChildDevices(delete) {
 }
 
 def displayPaypal() {
+    String currentYear = new Date().format('yyyy', location?.timeZone ?: TimeZone.getDefault())
     section() {
         paragraph("<a href='https://www.paypal.com/donate/?hosted_button_id=E4WXT86RTPXDC'>Please consider making a small donation to support the developers application via PayPal™.</a><br>" +
                   "<small><i>Copyright \u00a9 2012-${currentYear} SandersSoft™ - All rights reserved.</i></small><br>")
