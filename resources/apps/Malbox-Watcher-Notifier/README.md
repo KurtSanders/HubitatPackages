@@ -5,13 +5,13 @@ A Hubitat Elevation Groovy parent app and child device driver that monitors a ma
 ## Screenshots
 
 ### Main Status Page
-[images/Main-Screen.jpg]
+![Mailbox Watcher & Notifier Main Screen](images/Main-Screen.jpg)
 
 ### Notification & Reminder Settings
-[images/Main-Screen2.png]
+![Mailbox Watcher & Notifier Notifications](images/Main-Screen2.png)
 
 ### Hubitat Dashboard Tile (`htmlTile`)
-[images/MailBox-Status-Tile.jpg]
+![Mailbox Status Dashboard Tile](images/MailBox-Status-Tile.jpg)
 
 ## Features
 
