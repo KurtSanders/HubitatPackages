@@ -58,9 +58,13 @@ private removeChildDevices(delete) {
 
 def displayPaypal() {
     String currentYear = new Date().format('yyyy', location?.timeZone ?: TimeZone.getDefault())
+    String logoHtml    = getSanderSoftLogoHtml(height: 45, transparent: true)
     section() {
-        paragraph("<a href='https://www.paypal.com/donate/?hosted_button_id=E4WXT86RTPXDC'>Please consider making a small donation to support the developers application via PayPal™.</a><br>" +
-                  "<small><i>Copyright \u00a9 2012-${currentYear} SandersSoft™ - All rights reserved.</i></small><br>")
+        paragraph("<div style='text-align:center;padding:8px 0;'>" +
+                  "${logoHtml}<br>" +
+                  "<a href='https://www.paypal.com/donate/?hosted_button_id=E4WXT86RTPXDC'>Please consider making a small donation to support the developers application via PayPal™.</a><br>" +
+                  "<small><i>Copyright \u00a9 2012-${currentYear} SandersSoft™ - All rights reserved.</i></small>" +
+                  "</div>")
     }
 }
 
