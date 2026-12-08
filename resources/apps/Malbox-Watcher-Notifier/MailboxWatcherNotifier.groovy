@@ -15,7 +15,7 @@ import groovy.transform.Field
 @Field static final String APP_NAME        = 'Mailbox Watcher & Notifier'
 @Field static final String NAMESPACE       = 'kurtsanders'
 @Field static final String AUTHOR_NAME     = 'Kurt Sanders'
-@Field static final String VERSION         = '1.1.4'
+@Field static final String VERSION         = '1.1.5'
 @Field static final String CHILD_DRIVER    = 'Mailbox Watcher Child'
 @Field static final String STATUS_HAS_MAIL = 'You have mail'
 @Field static final String STATUS_NO_MAIL  = 'No mail'
@@ -646,10 +646,13 @@ private String buildNotificationSummary() {
 private void updateAppLabelStatus(String status) {
     String currentLabel = (app.label ?: app.name ?: APP_NAME).trim()
     String baseLabel = currentLabel
+        .replaceAll(/\s*<span[^>]*>\((?:You have mail|No mail)\)<\/span>\s*$/, '')
         .replaceAll(/\s*\((?:You have mail|No mail)\)\s*$/, '')
         .trim()
     if (!baseLabel) baseLabel = APP_NAME
-    String newLabel = "${baseLabel} (${status})"
+    String color = (status == STATUS_HAS_MAIL) ? '#2e7d32' : '#c62828'
+    String weight = (status == STATUS_HAS_MAIL) ? ';font-weight:bold' : ''
+    String newLabel = "${baseLabel} <span style='color:${color}${weight}'>(${status})</span>"
     if (app.label != newLabel) {
         app.updateLabel(newLabel)
     }
@@ -659,8 +662,12 @@ private String getCurrentYear() {
     return new Date().format('yyyy', location?.timeZone ?: TimeZone.getDefault())
 }
 
-private void logErr(String msg)   { if (getLogLevelInfo().level >= 1) log.error "${app.label ?: app.name}: ${msg}" }
-private void logWarn(String msg)  { if (getLogLevelInfo().level >= 2) log.warn  "${app.label ?: app.name}: ${msg}" }
-private void logInfo(String msg)  { if (getLogLevelInfo().level >= 3) log.info  "${app.label ?: app.name}: ${msg}" }
-private void logDebug(String msg) { if (getLogLevelInfo().level >= 4) log.debug "${app.label ?: app.name}: ${msg}" }
-private void logTrace(String msg) { if (getLogLevelInfo().level >= 5) log.trace "${app.label ?: app.name}: ${msg}" }
+private String logPrefix() {
+    return (app.label ?: app.name ?: APP_NAME).replaceAll(/<[^>]+>/, '').trim()
+}
+
+private void logErr(String msg)   { if (getLogLevelInfo().level >= 1) log.error "${logPrefix()}: ${msg}" }
+private void logWarn(String msg)  { if (getLogLevelInfo().level >= 2) log.warn  "${logPrefix()}: ${msg}" }
+private void logInfo(String msg)  { if (getLogLevelInfo().level >= 3) log.info  "${logPrefix()}: ${msg}" }
+private void logDebug(String msg) { if (getLogLevelInfo().level >= 4) log.debug "${logPrefix()}: ${msg}" }
+private void logTrace(String msg) { if (getLogLevelInfo().level >= 5) log.trace "${logPrefix()}: ${msg}" }
