@@ -15,7 +15,7 @@ import groovy.transform.Field
 @Field static final String APP_NAME        = 'Mailbox Watcher & Notifier'
 @Field static final String NAMESPACE       = 'kurtsanders'
 @Field static final String AUTHOR_NAME     = 'Kurt Sanders'
-@Field static final String VERSION         = '1.1.1'
+@Field static final String VERSION         = '1.1.2'
 @Field static final String CHILD_DRIVER    = 'Mailbox Watcher Child'
 @Field static final String STATUS_HAS_MAIL = 'You have mail'
 @Field static final String STATUS_NO_MAIL  = 'No mail'
@@ -155,6 +155,23 @@ def pageNotifications() {
                     input name: 'echoAnnouncementTitle', type: 'text', title: fmtTitle('Echo Announcement Title (Optional)'),
                         description: 'Optional Echo Show/Spot title (e.g. Mailbox)', required: false
                 }
+            }
+            if (settings.ttsDevices?.any { it.hasCommand('playSoundByName') }) {
+                input name: 'echoSoundEffect', type: 'enum', title: fmtTitle('Echo Speaks: Pre-Announcement Sound Effect (Optional)'),
+                    description: fmtDesc('Plays a built-in Echo sound chime via playSoundByName() right before speaking.'),
+                    options: [
+                        ''            : 'None',
+                        'bells'       : 'Bells',
+                        'doorbell1'   : 'Doorbell 1',
+                        'doorbell2'   : 'Doorbell 2',
+                        'doorbell3'   : 'Doorbell 3',
+                        'church_bell' : 'Church Bell',
+                        'xmas_bells'  : 'Christmas Bells',
+                        'trumpet'     : 'Trumpet',
+                        'buzzer'      : 'Buzzer',
+                        'applause'    : 'Applause',
+                        'cheer'       : 'Cheer'
+                    ], defaultValue: '', required: false
             }
             input name: 'audioDevices', type: 'capability.audioNotification', title: fmtTitle('Audio Notification Devices (Optional)'),
                 description: fmtDesc('Devices supporting playText() audio notifications.'), multiple: true, required: false
@@ -566,6 +583,18 @@ private void sendNotifications(String msg, Boolean sendPush = true, Boolean send
             Integer vol = settings.ttsVolume as Integer
             Boolean useEchoAll = (settings.useEchoPlayAnnouncementAll == true)
             String echoTitle = settings.echoAnnouncementTitle?.trim()
+            String echoSound = settings.echoSoundEffect?.trim()
+            Boolean playedSound = false
+            if (echoSound) {
+                settings.ttsDevices?.each { dev ->
+                    if (vol != null && dev.hasCommand('setVolume')) dev.setVolume(vol)
+                    if (dev.hasCommand('playSoundByName')) {
+                        dev.playSoundByName(echoSound)
+                        playedSound = true
+                    }
+                }
+                if (playedSound) pauseExecution(1500)
+            }
             settings.ttsDevices?.each { dev ->
                 if (vol != null && dev.hasCommand('setVolume')) dev.setVolume(vol)
                 if (useEchoAll && dev.hasCommand('playAnnouncementAll')) {
