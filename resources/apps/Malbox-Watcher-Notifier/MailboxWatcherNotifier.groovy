@@ -15,7 +15,7 @@ import groovy.transform.Field
 @Field static final String APP_NAME        = 'Mailbox Watcher & Notifier'
 @Field static final String NAMESPACE       = 'kurtsanders'
 @Field static final String AUTHOR_NAME     = 'Kurt Sanders'
-@Field static final String VERSION         = '1.1.5'
+@Field static final String VERSION         = '1.1.7'
 @Field static final String CHILD_DRIVER    = 'Mailbox Watcher Child'
 @Field static final String STATUS_HAS_MAIL = 'You have mail'
 @Field static final String STATUS_NO_MAIL  = 'No mail'
@@ -646,13 +646,11 @@ private String buildNotificationSummary() {
 private void updateAppLabelStatus(String status) {
     String currentLabel = (app.label ?: app.name ?: APP_NAME).trim()
     String baseLabel = currentLabel
-        .replaceAll(/\s*<span[^>]*>\((?:You have mail|No mail)\)<\/span>\s*$/, '')
-        .replaceAll(/\s*\((?:You have mail|No mail)\)\s*$/, '')
+        .replaceAll(/\s*(?:<span[^>]*>)?(?:[\u{1F7E2}\u{1F534}]\s*)?\((?:You have mail|No mail)\)(?:<\/span>)?\s*$/, '')
         .trim()
     if (!baseLabel) baseLabel = APP_NAME
-    String color = (status == STATUS_HAS_MAIL) ? '#2e7d32' : '#c62828'
-    String weight = (status == STATUS_HAS_MAIL) ? ';font-weight:bold' : ''
-    String newLabel = "${baseLabel} <span style='color:${color}${weight}'>(${status})</span>"
+    String colorType = (status == STATUS_HAS_MAIL) ? 'text-green' : 'text-red'
+    String newLabel = "${baseLabel} ${getFormat(colorType, "(${status})")}"
     if (app.label != newLabel) {
         app.updateLabel(newLabel)
     }
