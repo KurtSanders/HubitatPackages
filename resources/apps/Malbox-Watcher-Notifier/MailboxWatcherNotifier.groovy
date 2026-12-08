@@ -15,7 +15,7 @@ import groovy.transform.Field
 @Field static final String APP_NAME        = 'Mailbox Watcher & Notifier'
 @Field static final String NAMESPACE       = 'kurtsanders'
 @Field static final String AUTHOR_NAME     = 'Kurt Sanders'
-@Field static final String VERSION         = '1.1.2'
+@Field static final String VERSION         = '1.1.4'
 @Field static final String CHILD_DRIVER    = 'Mailbox Watcher Child'
 @Field static final String STATUS_HAS_MAIL = 'You have mail'
 @Field static final String STATUS_NO_MAIL  = 'No mail'
@@ -269,6 +269,7 @@ void updated() {
 void initialize() {
     checkLogLevel()
     def child = ensureChildDevice()
+    updateAppLabelStatus(child?.currentValue('mailStatus') ?: STATUS_NO_MAIL)
 
     if (settings.mailboxContact) {
         String triggerEvt = settings.triggerOnEvent ?: 'open'
@@ -302,6 +303,12 @@ void appButtonHandler(String btn) {
             markMailDelivered('Manual trigger from app')
         }
     } else if (btn == 'btnTestNotify') {
+        long lastTestMs = (state.lastTestNotifyMs ?: 0L) as Long
+        if ((now() - lastTestMs) < 3000L) {
+            logDebug 'Ignoring duplicate btnTestNotify click within 3s.'
+            return
+        }
+        state.lastTestNotifyMs = now()
         String msg = formatNotificationText(settings.deliveredMessage ?: 'You have mail!')
         sendNotifications(msg, true, true)
         logInfo "Sent test notification: '${msg}'"
@@ -383,6 +390,7 @@ private void markMailDelivered(String reason) {
     state.lastDeliveredEpochMs = now()
     state.reminderCount = 0
     child.setYouHaveMail(reason)
+    updateAppLabelStatus(STATUS_HAS_MAIL)
     logInfo "State changed to '${STATUS_HAS_MAIL}' (${reason})"
 
     if (settings.notifyDelivered != false) {
@@ -404,6 +412,7 @@ private void markMailCollected(String reason) {
     state.reminderCount = 0
 
     child.setNoMail(reason)
+    updateAppLabelStatus(STATUS_NO_MAIL)
     logInfo "State changed to '${STATUS_NO_MAIL}' (${reason})"
 
     if (settings.notifyCollected == true) {
@@ -595,19 +604,26 @@ private void sendNotifications(String msg, Boolean sendPush = true, Boolean send
                 }
                 if (playedSound) pauseExecution(1500)
             }
+            Set<String> spokenIds = [] as Set<String>
+            Boolean sentAnnouncementAll = false
             settings.ttsDevices?.each { dev ->
+                spokenIds << dev.id?.toString()
                 if (vol != null && dev.hasCommand('setVolume')) dev.setVolume(vol)
                 if (useEchoAll && dev.hasCommand('playAnnouncementAll')) {
-                    if (echoTitle) {
-                        dev.playAnnouncementAll(msg, echoTitle)
-                    } else {
-                        dev.playAnnouncementAll(msg)
+                    if (!sentAnnouncementAll) {
+                        sentAnnouncementAll = true
+                        if (echoTitle) {
+                            dev.playAnnouncementAll(msg, echoTitle)
+                        } else {
+                            dev.playAnnouncementAll(msg)
+                        }
                     }
                 } else {
                     dev.speak(msg)
                 }
             }
             settings.audioDevices?.each { dev ->
+                if (spokenIds.contains(dev.id?.toString())) return
                 if (vol != null && dev.hasCommand('setVolume')) dev.setVolume(vol)
                 dev.playText(msg)
             }
@@ -625,6 +641,18 @@ private String buildNotificationSummary() {
     if (settings.dailyReminderTime) parts << "Daily Check (${formatTimeSetting(settings.dailyReminderTime)})"
     if (settings.announceOnArrival == true) parts << 'Arrival Alert'
     return parts.join(', ')
+}
+
+private void updateAppLabelStatus(String status) {
+    String currentLabel = (app.label ?: app.name ?: APP_NAME).trim()
+    String baseLabel = currentLabel
+        .replaceAll(/\s*\((?:You have mail|No mail)\)\s*$/, '')
+        .trim()
+    if (!baseLabel) baseLabel = APP_NAME
+    String newLabel = "${baseLabel} (${status})"
+    if (app.label != newLabel) {
+        app.updateLabel(newLabel)
+    }
 }
 
 private String getCurrentYear() {
