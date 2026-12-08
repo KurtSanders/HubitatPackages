@@ -646,7 +646,8 @@ private String buildNotificationSummary() {
 private void updateAppLabelStatus(String status) {
     String currentLabel = (app.label ?: app.name ?: APP_NAME).trim()
     String baseLabel = currentLabel
-        .replaceAll(/\s*(?:<span[^>]*>)?(?:[\u{1F7E2}\u{1F534}]\s*)?\((?:You have mail|No mail)\)(?:<\/span>)?\s*$/, '')
+        .replaceAll(/\s*<span[^>]*>.*?<\/span>\s*$/, '')
+        .replaceAll(/\s*\((?:You have mail|No mail)\)\s*$/, '')
         .trim()
     if (!baseLabel) baseLabel = APP_NAME
     String colorType = (status == STATUS_HAS_MAIL) ? 'text-green' : 'text-red'
