@@ -10,7 +10,7 @@ library (
     name: "SanderSoft-Library",
     namespace: "kurtsanders",
     documentationLink: "https://github.com/KurtSanders/",
-    version: "0.0.8",
+    version: "0.0.9",
     disclaimer: "This core library is only for use with SanderSoft Apps and Drivers."
 )
 
@@ -27,6 +27,7 @@ import java.util.TimeZone
 import groovyx.net.http.HttpResponseException
 
 @Field static final String GITHUB_IMAGES_LINK      = "https://raw.githubusercontent.com/kurtsanders/HubitatPackages/master/resources/images/"
+@Field static final String GITHUB_BRANDING_LINK    = "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/images/"
 
 def uninstalled() {
     unschedule()
@@ -60,6 +61,32 @@ def displayPaypal() {
     section() {
         paragraph("<a href='https://www.paypal.com/donate/?hosted_button_id=E4WXT86RTPXDC'>Please consider making a small donation to support the developers application via PayPal™.</a><br>" +
                   "<small><i>Copyright \u00a9 2012-${currentYear} SandersSoft™ - All rights reserved.</i></small><br>")
+    }
+}
+
+String getSanderSoftLogoUrl(Boolean transparent = true) {
+    String fileName = transparent ? "SanderSoft%20Logo%20Traansparent.png" : "SanderSoft%20Logo.png"
+    return "${GITHUB_BRANDING_LINK}${fileName}"
+}
+
+String getSanderSoftLogoHtml(Map opts = [:]) {
+    Boolean transparent = (opts.transparent != null) ? (opts.transparent as Boolean) : true
+    Integer height      = (opts.height != null) ? (opts.height as Integer) : 60
+    String extraStyle   = opts.style ? " ${opts.style}" : ""
+    String widthAttr    = opts.width ? " width='${opts.width}'" : ""
+    String url          = getSanderSoftLogoUrl(transparent)
+    return "<img src='${url}' height='${height}'${widthAttr} alt='SanderSoft' style='vertical-align:middle;${extraStyle}'/>"
+}
+
+def displaySanderSoftLogo(Map opts = [:]) {
+    String align    = opts.align ?: "center"
+    String imgHtml  = getSanderSoftLogoHtml(opts)
+    String subtitle = opts.subtitle ? "<div style='font-size:0.9em;color:#555;margin-top:4px;'>${opts.subtitle}</div>" : ""
+    String html     = "<div style='text-align:${align};padding:6px 0;'>${imgHtml}${subtitle}</div>"
+    if (opts.inSection == false) {
+        paragraph(html)
+    } else {
+        section() { paragraph(html) }
     }
 }
 
@@ -107,17 +134,17 @@ String fmtDesc(String str) {
 
 def getImage(type) {
     def loc = "<img src=" + GITHUB_IMAGES_LINK
-    if(type == "Blank")          return "${loc}blank.png height=40 width=5}>"
-    if(type == "checkMarkGreen") return "${loc}checkMarkGreen2.png height=20 width=20>"
-    if(type == "optionsGreen")   return "${loc}options-green.png height=30 width=30>"
-    if(type == "optionsRed")     return "${loc}options-red.png height=30 width=30>"
-    if(type == "instructions")   return "${loc}instructions.png height=30 width=30>"
-    if(type == "logo")           return "${loc}logo.png height=40>"
-    if(type == "qmark")          return "${loc}question-mark-icon.png height=16>"
-    if(type == "qmark2")         return "${loc}question-mark-icon-2.jpg height=16>"
-    if(type == "button-red")     return "${loc}/button-red.png height=30 width=30>"
-    if(type == "qmark")          return "${loc}question-mark-icon.png height=16>"
-    if(type == "qmark2")         return "${loc}question-mark-icon-2.jpg height=16>"
+    if(type == "Blank")                     return "${loc}blank.png height=40 width=5}>"
+    if(type == "checkMarkGreen")            return "${loc}checkMarkGreen2.png height=20 width=20>"
+    if(type == "optionsGreen")              return "${loc}options-green.png height=30 width=30>"
+    if(type == "optionsRed")                return "${loc}options-red.png height=30 width=30>"
+    if(type == "instructions")              return "${loc}instructions.png height=30 width=30>"
+    if(type == "logo")                      return "${loc}logo.png height=40>"
+    if(type == "sanderSoftLogo")            return "<img src='${getSanderSoftLogoUrl(false)}' height='60' alt='SanderSoft'>"
+    if(type == "sanderSoftLogoTransparent") return "<img src='${getSanderSoftLogoUrl(true)}' height='60' alt='SanderSoft'>"
+    if(type == "qmark")                     return "${loc}question-mark-icon.png height=16>"
+    if(type == "qmark2")                    return "${loc}question-mark-icon-2.jpg height=16>"
+    if(type == "button-red")                return "${loc}/button-red.png height=30 width=30>"
 }
 
 def getFormat(type, myText="") {
