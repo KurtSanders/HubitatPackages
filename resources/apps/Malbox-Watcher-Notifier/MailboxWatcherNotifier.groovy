@@ -60,6 +60,8 @@ def pageMain() {
         String lastDelivered = child?.currentValue('lastDelivered') ?: 'Never'
         String lastCollected = child?.currentValue('lastCollected') ?: 'Never'
 
+        displaySanderSoftLogo(height: 55, transparent: true)
+
         section(sectionHeader('Current Mailbox Status')) {
             if (!settings.mailboxContact) {
                 paragraph getFormat('text-red', 'Please open <b>Application Configuration</b> below to select your mailbox contact sensor and delivery window.')
