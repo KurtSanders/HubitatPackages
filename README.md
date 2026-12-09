@@ -1,20 +1,29 @@
-# Hubitat Apps/Drivers/Packages
+<p align="center">
+  <img src="images/SanderSoft%20Logo.png" alt="SanderSoft Logo" width="220" />
+</p>
 
-### GitHub Web Links
+# 🏠 Hubitat Apps, Drivers & Packages
 
-* [Alexa Ring Location & Dashboard Sync](https://github.com/KurtSanders/Hubitat-Ring-Alarm-Display-Dashboard#readme)
-* [Ambient Weather Station](https://github.com/KurtSanders/STAmbientWeather#readme)
-* [Battery Level Watcher](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Battery%20Level%20Watcher#readme)
-* [BWA Spa Manager - Cloud & Local Control](https://github.com/KurtSanders/HBBWASpaManager#readme)
-* [Daikin HVAC Split Manager](https://github.com/KurtSanders/Hubitat-Daiken-Split-Manager#readme)
-* [Date & Time Utilities](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Date-Time-Utilities#readme)
-* [Dywarmic Towel Warmer Integration](https://github.com/KurtSanders/Hubitat-Dywarmic-Integration#readme)
-* [Ecovacs GOAT A3000 Mower (Home Assistant WebSocket)](https://github.com/KurtSanders/Hubitat-Ecovacs-GOAT-Mower#readme)
-* [EZsalt Monitoring](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/EZSalt#readme)
-* [Fun Api Responses](https://github.com/KurtSanders/Hubitat-Fun-Api-Responses#readme)
-* [Hubitat on Apple Menubar](https://github.com/KurtSanders/Hubitat-Xbar#readme)
-* [Mailbox Watcher & Notifier](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Malbox-Watcher-Notifier#readme)
-* [Weight Guru Integration](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Weight-Guru#readme)
+> 🔧 **Platform:** Hubitat Elevation · 📦 **Install via:** [Hubitat Package Manager](https://hubitatpackagemanager.hubitatcommunity.com/) · ☕ **Support:** [Donate via PayPal](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=TJDQJASTD8JKU&source=url) · 📄 **License:** [MIT](LICENSE)
 
-### Installation
-Install via [Hubitat Package Manager](https://hubitatpackagemanager.hubitatcommunity.com/)
+### 📦 Available Packages
+
+* 🚨 **[Alexa Ring Location & Dashboard Sync](https://github.com/KurtSanders/Hubitat-Ring-Alarm-Display-Dashboard#readme)** — Syncs Ring Alarm modes from Alexa virtual switches (or Ring Location) to a color-coded Hubitat Dashboard tile.
+* 🌦️ **[Ambient Weather Station](https://github.com/KurtSanders/STAmbientWeather#readme)** — Integrates internet-connected Ambient Weather stations into Hubitat for weather, temperature, and humidity monitoring.
+* 🔋 **[Battery Level Watcher](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Battery%20Level%20Watcher#readme)** — Monitors battery-powered devices with a summary dashboard and configurable low-battery alert thresholds.
+* 🛁 **[BWA Spa Manager - Local TCP Direct Connection Device Driver](https://github.com/KurtSanders/HBBWASpaManager/tree/master/Local-Control#readme)** — Connects directly over your local network to a Balboa WiFi spa controller with no cloud dependency.
+* ❄️ **[Daikin HVAC Split Manager](https://github.com/KurtSanders/Hubitat-Daiken-Split-Manager#readme)** — 100% local Parent App and Child Driver for Wi-Fi Daikin mini-split units using Daikin's local JSON API (no cloud or middleware required).
+* 📅 **[Date & Time Utilities](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Date-Time-Utilities#readme)** — Virtual driver providing rich date, time, season, quarter, day/year progress, and formatted dashboard tile attributes.
+* 🧺 **[Dywarmic Towel Warmer Integration](https://github.com/KurtSanders/Hubitat-Dywarmic-Integration#readme)** — Local Wi-Fi network integration for monitoring and controlling a Dywarmic Smart Towel Warmer.
+* 🌿 **[Ecovacs GOAT A3000 Mower (Home Assistant WebSocket)](https://github.com/KurtSanders/Hubitat-Ecovacs-GOAT-Mower#readme)** — Standalone driver via Home Assistant's local WebSocket API with auto-discovery, real-time state push, and per-zone mowing.
+* 🧂 **[EZsalt Tank Monitoring & Integration](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/EZSalt#readme)** — Custom device driver for monitoring EZsalt water softener tank levels.
+* 🎭 **[Fun Api Responses](https://github.com/KurtSanders/Hubitat-Fun-Api-Responses#readme)** — Generates random idioms, jokes, trivia, poems, quotes, and riddles formatted for Hubitat TTS announcements.
+* 📬 **[Mailbox Watcher & Notifier](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Malbox-Watcher-Notifier#readme)** — Tracks mailbox contact sensors with a child status device and sends Push, TTS, and audio alerts plus uncollected mail reminders.
+
+### 🚀 Installation
+
+Install any of these packages directly through **[Hubitat Package Manager](https://hubitatpackagemanager.hubitatcommunity.com/)**.
+
+### ☕ Support
+
+If you find these apps and drivers useful, contributions are always appreciated via **[PayPal](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=TJDQJASTD8JKU&source=url)**.
