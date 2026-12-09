@@ -1,6 +1,9 @@
 <p align="center">
-  <img src="images/SanderSoft%20Logo.png" alt="SanderSoft Logo" width="220" />
+  <img src="images/SanderSoft%20Logo%20Traansparent.png" alt="SanderSoft Logo" width="220" />
 </p>
+
+
+
 
 # 🏠 Hubitat Apps, Drivers & Packages
 
