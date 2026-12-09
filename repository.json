@@ -43,30 +43,6 @@
       "id": "6296a84e-8169-4314-89ae-a98b077841a5"
     },
     {
-      "name": "Hubitat on Apple Menubar",
-      "category": "Integrations",
-      "location": "https://raw.githubusercontent.com/KurtSanders/Hubitat-Xbar/main/packageManifest.json",
-      "description": "Monitor and control Hubitat devices, sensors, Hubitat Safety Monitor and Modes quickly from the Apple Menu Bar.  Requires freeware Xbar 2.17-Beta, Python3 v3.11+, Apple macOS v13+",
-      "tags": [
-        "Monitoring",
-        "Tools & Utilities"
-      ],
-      "id": "c2e721d7-a207-452c-b7f6-e77634e3d59b"
-    },
-    {
-      "name": "BWA Spa Manager - Cloud Control",
-      "category": "Integrations",
-      "location": "https://raw.githubusercontent.com/KurtSanders/HBBWASpaManager/refs/heads/master/Cloud-Control/packageManifest.json",
-      "description": "Integrates your internet connected Hot Tub/Spa system with Balboa Cloud Spa Controller into the Hubitat environment.  Use this app/driver version if your SPA can only connect to the cloud based BWA Spa Control app.",
-      "tags": [
-        "Monitoring",
-        "Pools & Spas",
-        "Temperature & Humidity",
-        "Water"
-      ],
-      "id": "1c28d98d-56ab-4c54-8346-76cf62844b6e"
-    },
-    {
       "name": "BWA Spa Manager - Local TCP Direct Connection Device Driver",
       "category": "Integrations",
       "location": "https://raw.githubusercontent.com/KurtSanders/HBBWASpaManager/refs/heads/master/Local-Control/packageManifest.json",
@@ -91,20 +67,6 @@
         "Temperature & Humidity"
       ],
       "id": "ea1bd527-214b-4a03-ac9e-8ef3c6e6fb34"
-    },
-    {
-      "name": "Weight Guru Bathroom Scale Integration",
-      "category": "Integrations",
-      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/Weight-Guru/packageManifest.json",
-      "description": "Provides a device driver to access to your Weight Guru bathroom scale biometric data.",
-      "tags": [
-        "Monitoring",
-        "Scales",
-        "Health & Fitness",
-        "Multi Sensors",
-        "Bathroom"
-      ],
-      "id": "36ae3325-5561-426e-a706-384c151f8a7d"
     },
     {
       "name": "EZsalt Tank Monitoring & Integration",
@@ -152,6 +114,30 @@
         "Tools & Utilities"
       ],
       "id": "7b3e8c4a-9d12-4f6a-8e3b-5a9c1d2e4f7b"
+    },
+    {
+      "name": "Date & Time Utilities",
+      "category": "Convenience",
+      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/Date-Time-Utilities/packageManifest.json",
+      "description": "Virtual driver providing rich date, time, season, quarter, day/year progress, weekend/weekday, and formatted dashboard tile attributes for Hubitat rules and dashboards.",
+      "tags": [
+        "Tools & Utilities",
+        "Dashboards"
+      ],
+      "id": "d4e7f2a1-8c3b-4e9d-a612-3f5b8e9c1d40"
+    },
+    {
+      "name": "Mailbox Watcher & Notifier",
+      "category": "Convenience",
+      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/Malbox-Watcher-Notifier/packageManifest.json",
+      "description": "Tracks mailbox contact sensors with a child status device and sends configurable Push, TTS, and audio alerts, repeat/uncollected mail reminders, and presence arrival announcements.",
+      "tags": [
+        "Monitoring",
+        "Notifications",
+        "Voice Assistants",
+        "Tools & Utilities"
+      ],
+      "id": "a8c3e5f7-2d94-4b1e-9a6c-7e4f2d1b8a39"
     }
   ]
 }
