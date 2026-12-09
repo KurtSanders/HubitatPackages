@@ -4,15 +4,15 @@
   "version": "1.1.0",
   "minimumHEVersion": "2.3.0",
   "dateReleased": "2026-12-06",
-  "documentationLink": "https://github.com/KurtSanders/HubitatPackages/blob/main/resources/apps/Date-Time-Utilities/README.md",
-  "licenseFile": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/main/LICENSE",
+  "documentationLink": "https://github.com/KurtSanders/HubitatPackages/blob/master/resources/apps/Date-Time-Utilities/README.md",
+  "licenseFile": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/LICENSE",
   "releaseNotes": "v1.1.0: Integrated SanderSoft-Library logging, fixed driver name typo, enforced hub location.timeZone, optimized Calendar and single-read state updates, and added IsWeekend/IsWeekday, Season, QuarterOfYear, TimeOfDay, DaysRemaining, Day/YearProgressPct, EpochSeconds, FormattedDate/Time, htmlTile, clearAllStates, and setRefreshInterval.",
   "drivers": [
     {
       "id": "b7c4e8a2-5f1d-4d8e-9a3b-6c2f0e1d4a89",
       "name": "Date & Time Utilities",
       "namespace": "kurtsanders",
-      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/main/resources/apps/Date-Time-Utilities/Date-Time-Utilities.groovy",
+      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/resources/apps/Date-Time-Utilities/Date-Time-Utilities.groovy",
       "required": true,
       "version": "1.1.0"
     }
