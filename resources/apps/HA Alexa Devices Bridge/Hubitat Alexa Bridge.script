@@ -1,8 +1,8 @@
 alias: Hubitat Alexa Bridge
-description: Unified dispatcher for Hubitat HA Alexa Devices Bridge [v1.0.0]
+description: Unified dispatcher for Hubitat HA Alexa Devices Bridge [v1.1.0]
 fields:
   mode:
-    description: "speak | announce | info_skill | text_command | set_volume | set_dnd"
+    description: "speak | announce | info_skill | text_command | set_volume | set_dnd | send_sound"
     required: true
   entity_id:
     description: Target notify.*_speak (or notify.*_announce / notify.everywhere_announce) entity_id
@@ -24,6 +24,9 @@ fields:
     required: false
   dnd_enabled:
     description: Enable (true) or disable (false) physical Echo Do Not Disturb
+    required: false
+  sound:
+    description: Amazon built-in sound identifier (e.g. amzn_sfx_doorbell_chime_01)
     required: false
 sequence:
   - choose:
@@ -82,3 +85,9 @@ sequence:
           - action: "{{ 'switch.turn_on' if (dnd_enabled | bool(false)) else 'switch.turn_off' }}"
             target:
               entity_id: "{{ dnd_switches if is_group else (dnd_switches | first) }}"
+      - conditions: "{{ mode == 'send_sound' }}"
+        sequence:
+          - action: alexa_devices.send_sound
+            data:
+              device_id: "{{ device_id(entity_id) }}"
+              sound: "{{ sound }}"

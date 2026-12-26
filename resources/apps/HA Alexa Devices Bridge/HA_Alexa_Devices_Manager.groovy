@@ -13,7 +13,7 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.transform.Field
 
-@Field static final String REQUIRED_SCRIPT_VERSION = "1.0.0"
+@Field static final String REQUIRED_SCRIPT_VERSION = "1.1.0"
 
 definition(
     name: "HA Alexa Devices Manager",
@@ -483,14 +483,15 @@ void installOrUpdateHaScript() {
         alias      : "Hubitat Alexa Bridge",
         description: "Unified dispatcher for Hubitat HA Alexa Devices Bridge [v${REQUIRED_SCRIPT_VERSION}]",
         fields     : [
-            mode        : [description: "speak | announce | info_skill | text_command | set_volume | set_dnd", required: true],
+            mode        : [description: "speak | announce | info_skill | text_command | set_volume | set_dnd | send_sound", required: true],
             entity_id   : [description: "Target notify.*_speak (or notify.*_announce / notify.everywhere_announce) entity_id", required: true],
             message     : [description: "Text to speak or announce", required: false],
             title       : [description: "Optional announcement title", required: false],
             info_skill  : [description: "weather, date, time, traffic, national_news, flash_briefing, fun_fact, or tell_joke", required: false],
             text_command: [description: "Voice-style command text", required: false],
             volume      : [description: "Volume percentage (0-100)", required: false],
-            dnd_enabled : [description: "Enable (true) or disable (false) physical Echo Do Not Disturb", required: false]
+            dnd_enabled : [description: "Enable (true) or disable (false) physical Echo Do Not Disturb", required: false],
+            sound       : [description: "Amazon built-in sound identifier (e.g. amzn_sfx_doorbell_chime_01)", required: false]
         ],
         sequence   : [
             [
@@ -579,6 +580,18 @@ void installOrUpdateHaScript() {
                             [
                                 action: "{{ 'switch.turn_on' if (dnd_enabled | bool(false)) else 'switch.turn_off' }}",
                                 target: [entity_id: "{{ dnd_switches if is_group else (dnd_switches | first) }}"]
+                            ]
+                        ]
+                    ],
+                    [
+                        conditions: "{{ mode == 'send_sound' }}",
+                        sequence  : [
+                            [
+                                action: "alexa_devices.send_sound",
+                                data  : [
+                                    device_id: "{{ device_id(entity_id) }}",
+                                    sound    : "{{ sound }}"
+                                ]
                             ]
                         ]
                     ]

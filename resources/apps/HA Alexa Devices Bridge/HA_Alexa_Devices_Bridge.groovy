@@ -251,6 +251,15 @@ void childSetDnd(String entityId, Boolean enabled) {
     }
 }
 
+void childSendSound(String entityId, String sound) {
+    if (!entityId || !sound) return
+    callHaBridgeScript([
+        mode     : "send_sound",
+        entity_id: entityId,
+        sound    : sound
+    ], "send_sound:${sound}")
+}
+
 private void callHaBridgeScript(Map payload, String actionLabel) {
     String base = settings?.haBaseUrl?.toString()?.trim()?.replaceAll('/+$', '')
     String token = settings?.haToken?.toString()?.trim()

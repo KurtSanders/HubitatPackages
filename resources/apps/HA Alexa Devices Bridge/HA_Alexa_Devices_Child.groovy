@@ -33,6 +33,13 @@ import groovy.transform.Field
     playGoodNews       : "national_news"
 ]
 
+// Friendly shorthand -> verified Amazon Sound Library IDs for alexa_devices.send_sound.
+// Raw amzn_sfx_* IDs and unmapped names are passed straight through to Home Assistant.
+@Field static final Map<String, String> SOUND_MAP = [
+    doorbell      : "amzn_sfx_doorbell_chime_01",
+    doorbell_chime: "amzn_sfx_doorbell_chime_01"
+]
+
 metadata {
     definition(
         name: "HA Alexa Devices Child",
@@ -103,6 +110,8 @@ metadata {
         command "parallelSpeak", [[name: "Message to Speak*", type: "STRING"]]
         command "parallelSpeakIgnoreDnd", [[name: "Message to Speak (Ignores Do Not Disturb)*", type: "STRING"]]
         command "voiceCmdAsText", [[name: "Voice Command as Text*", type: "STRING"]]
+        command "playSoundByName", [[name: "Sound Name or ID*", type: "STRING", description: "e.g. doorbell or amzn_sfx_doorbell_chime_01"]]
+        command "executeSequenceCommand", [[name: "Sequence Command*", type: "STRING", description: "e.g. sound::rooster, volume::50, speak::Hello"]]
     }
 
     preferences {
@@ -282,6 +291,89 @@ void voiceCmdAsText(String cmd) {
         parent.childVoiceCmd(speakerEntityId(), cmd)
     } else {
         log.warn "${device.displayName}: No parent bridge device found for voiceCmdAsText()"
+    }
+}
+
+// --- Sounds & Echo Speaks Sequence Commands ---
+void playSoundByName(String soundName) {
+    if (!soundName) return
+    String raw = soundName.toString().trim()
+    String resolved = raw.startsWith("amzn_sfx_") ? raw : (SOUND_MAP[raw.toLowerCase()] ?: raw)
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: playSoundByName('${raw}' -> '${resolved}') -> ${speakerEntityId()}"
+        parent.childSendSound(speakerEntityId(), resolved)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for playSoundByName()"
+    }
+}
+
+void executeSequenceCommand(String sequence) {
+    if (!sequence) return
+    if (settings?.logEnable) log.debug "${device.displayName}: executeSequenceCommand('${sequence}')"
+    sequence.toString().split(',,').each { rawStep ->
+        String step = rawStep?.trim()
+        if (!step) return
+        int sep = step.indexOf('::')
+        String cmdType = (sep >= 0 ? step.substring(0, sep) : step).trim().toLowerCase()
+        String cmdVal  = (sep >= 0 ? step.substring(sep + 2) : "").trim()
+        switch (cmdType) {
+            case "sound":
+                if (cmdVal) playSoundByName(cmdVal)
+                else log.warn "${device.displayName}: executeSequenceCommand 'sound::' missing sound name"
+                break
+            case "speak":
+                if (cmdVal) speak(cmdVal)
+                break
+            case "announcement":
+            case "announce":
+                if (cmdVal) playAnnouncement(cmdVal)
+                break
+            case "volume":
+                if (cmdVal.isNumber()) setVolume(cmdVal as BigDecimal)
+                else log.warn "${device.displayName}: executeSequenceCommand invalid volume '${cmdVal}'"
+                break
+            case "textcommand":
+            case "voicecmdastext":
+                if (cmdVal) voiceCmdAsText(cmdVal)
+                break
+            case "dnd":
+                if (cmdVal.toLowerCase() in ["on", "true", "1"]) doNotDisturbOn()
+                else if (cmdVal.toLowerCase() in ["off", "false", "0"]) doNotDisturbOff()
+                else log.warn "${device.displayName}: executeSequenceCommand invalid dnd value '${cmdVal}'"
+                break
+            case "weather":
+                playWeather()
+                break
+            case "traffic":
+                playTraffic()
+                break
+            case "flashbriefing":
+            case "flashbrief":
+                playFlashBrief()
+                break
+            case "funfact":
+                playFunFact()
+                break
+            case "goodnews":
+                playGoodNews()
+                break
+            case "joke":
+                playJoke()
+                break
+            case "calendartoday":
+            case "calendar":
+                playCalendarToday()
+                break
+            case "calendartomorrow":
+                playCalendarTomorrow()
+                break
+            case "calendarnext":
+                playCalendarNext()
+                break
+            default:
+                log.warn "${device.displayName}: Unsupported executeSequenceCommand step '${step}'"
+                break
+        }
     }
 }
 
