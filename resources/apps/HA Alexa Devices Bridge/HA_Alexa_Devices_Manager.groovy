@@ -47,9 +47,16 @@ def setupPage() {
     boolean hasBridge = (getBridgeDevice() != null)
     boolean ready = hasCommittedCredentials()
     boolean secEnabled = (settings?.hubSecurityEnabled == true)
+    boolean scriptOk = isHaScriptVersionOk()
     int existingCount = getExistingSpeakerEntityIds().size()
 
-    dynamicPage(name: "setupPage", title: badgeTitle("HA Alexa Devices Manager", "Connection Setup", "#1e40af"), nextPage: "speakersPage", install: false, uninstall: true) {
+    dynamicPage(
+        name: "setupPage",
+        title: badgeTitle("HA Alexa Devices Manager", "Connection Setup", scriptOk ? "#1e40af" : "#dc2626"),
+        nextPage: (scriptOk ? "speakersPage" : null),
+        install: false,
+        uninstall: true
+    ) {
         section(sectionHeader("1. Home Assistant Connection", "#0f766e")) {
             input "haHost", "text", title: "Home Assistant Base URL (eg. 10.0.0.87)", defaultValue: "10.0.0.87", required: true, submitOnChange: true
             input "haPort", "number", title: "Home Assistant Port", defaultValue: 8123, required: true, submitOnChange: true
@@ -63,14 +70,15 @@ def setupPage() {
                 boolean connStale = connVerMatch.find() && !connText.contains("[v${REQUIRED_SCRIPT_VERSION}]")
                 if (connStale) {
                     String oldVer = "v${connVerMatch.group(1)}"
-                    connText = "Previous check verified ${oldVer}, but this app requires v${REQUIRED_SCRIPT_VERSION}. Click <b>Test HA Connection</b> to re-verify and auto-update."
+                    connText = "HA script is outdated (${oldVer} installed; <b>v${REQUIRED_SCRIPT_VERSION} required</b>). Click <b>Test HA Connection</b> or <b>Install / Update HA Script (v${REQUIRED_SCRIPT_VERSION})</b> below to update before continuing."
                 }
                 String connLower = connText.toLowerCase()
-                boolean isErr = connLower.contains("failed") || connLower.contains("error") || connLower.contains("missing home")
-                boolean isWarn = connStale || connLower.contains("warning") || connLower.contains("401") || connLower.contains("not found") || connLower.contains("outdated")
-                String badgeLabel = isErr ? "Connection Failed"
-                    : (connLower.contains("not found") ? "Script Missing"
+                boolean isScriptIssue = connStale || connLower.contains("not found") || connLower.contains("outdated")
+                boolean isErr = isScriptIssue || connLower.contains("failed") || connLower.contains("error") || connLower.contains("missing home")
+                boolean isWarn = !isErr && (connLower.contains("warning") || connLower.contains("401"))
+                String badgeLabel = connLower.contains("not found") ? "Script Missing"
                     : ((connStale || connLower.contains("outdated")) ? "Script Outdated"
+                    : (isErr ? "Connection Failed"
                     : (isWarn ? "Check Token" : "Connection OK")))
                 paragraph statusBanner(
                     isErr ? "#fef2f2" : (isWarn ? "#fffbeb" : "#ecfdf5"),
@@ -106,14 +114,14 @@ def setupPage() {
                 boolean instStale = instVerMatch.find() && !instText.contains("[v${REQUIRED_SCRIPT_VERSION}]")
                 if (instStale) {
                     String oldVer = "v${instVerMatch.group(1)}"
-                    instText = "Last installed version was ${oldVer}; v${REQUIRED_SCRIPT_VERSION} is now required. Click <b>Install / Update HA Script (v${REQUIRED_SCRIPT_VERSION})</b> above."
+                    instText = "Last installed HA script was ${oldVer}; <b>v${REQUIRED_SCRIPT_VERSION} is required</b>. Click <b>Install / Update HA Script (v${REQUIRED_SCRIPT_VERSION})</b> above."
                 }
                 String instLower = instText.toLowerCase()
-                boolean instErr = instLower.contains("failed") || instLower.contains("missing")
+                boolean instErr = instStale || instLower.contains("failed") || instLower.contains("missing")
                 paragraph statusBanner(
-                    instErr ? "#fef2f2" : (instStale ? "#fffbeb" : "#ecfdf5"),
-                    instErr ? "#dc2626" : (instStale ? "#d97706" : "#059669"),
-                    instErr ? "Update Failed" : (instStale ? "Script Outdated" : "Script Updated"),
+                    instErr ? "#fef2f2" : "#ecfdf5",
+                    instErr ? "#dc2626" : "#059669",
+                    instStale ? "Script Outdated" : (instErr ? "Update Failed" : "Script Updated"),
                     "${instText}"
                 )
             }
@@ -131,7 +139,14 @@ def setupPage() {
         }
 
         section(sectionHeader("3. Status & Navigation", "#1e40af")) {
-            if (hasBridge) {
+            if (!scriptOk) {
+                paragraph statusBanner(
+                    "#fef2f2",
+                    "#dc2626",
+                    "Next Blocked",
+                    "Cannot continue until <b>${effectiveScriptEntity()} [v${REQUIRED_SCRIPT_VERSION}]</b> is verified in Home Assistant. Click <b>Test HA Connection</b> or <b>Install / Update HA Script (v${REQUIRED_SCRIPT_VERSION})</b> above."
+                )
+            } else if (hasBridge) {
                 paragraph statusBanner(
                     "#ecfdf5",
                     "#059669",
@@ -143,14 +158,14 @@ def setupPage() {
                     "#eff6ff",
                     "#2563eb",
                     "Ready for Export",
-                    "Credentials are present. Press <b>Next</b> to export speaker entries and select child devices."
+                    "Credentials and HA script <b>[v${REQUIRED_SCRIPT_VERSION}]</b> are verified. Press <b>Next</b> to export speaker entries and select child devices."
                 )
             } else {
                 paragraph statusBanner(
                     "#fffbeb",
                     "#d97706",
                     "Setup Required",
-                    "Enter your Home Assistant URL, Port, and Token, then press <b>Next</b> to export speaker entries."
+                    "Enter your Home Assistant URL, Port, and Token, then click <b>Test HA Connection</b>."
                 )
             }
             if (state.lastStatus) {
@@ -300,6 +315,15 @@ private String effectiveHaBaseUrl() {
 private boolean hasCommittedCredentials() {
     return (effectiveHaBaseUrl()?.length() ?: 0) > 0 &&
            (settings?.haToken?.toString()?.trim()?.length() ?: 0) > 0
+}
+
+private boolean isHaScriptVersionOk() {
+    if (state.installedScriptVersion == REQUIRED_SCRIPT_VERSION) return true
+    String expectedTag = "[v${REQUIRED_SCRIPT_VERSION}]"
+    String conn = state.lastConnStatus?.toString() ?: ""
+    String inst = state.lastScriptInstallStatus?.toString() ?: ""
+    return (conn.contains("verified") && conn.contains(expectedTag)) ||
+           (inst.contains("Installed/updated") && inst.contains(expectedTag))
 }
 
 private String getHubSecurityCookie() {
@@ -636,6 +660,7 @@ void handleScriptInstallResponse(resp, data) {
     if (code in [200, 201]) {
         String msg = "Installed/updated ${scriptEntity} [v${REQUIRED_SCRIPT_VERSION}] in Home Assistant (HTTP ${code})."
         log.info msg
+        state.installedScriptVersion = REQUIRED_SCRIPT_VERSION
         state.lastScriptInstallStatus = msg
         state.lastConnStatus = "Connected to Home Assistant at ${base} and verified ${scriptEntity} [v${REQUIRED_SCRIPT_VERSION}] is loaded."
         state.lastStatus = msg
@@ -721,11 +746,14 @@ void handleScriptCheckResponse(resp, data) {
         if (desc.contains(expectedTag)) {
             String msg = "Connected to Home Assistant at ${base} and verified ${scriptEntity} ${expectedTag} is loaded."
             log.info msg
+            state.installedScriptVersion = REQUIRED_SCRIPT_VERSION
             state.lastConnStatus = msg
             state.lastStatus = msg
         } else {
             def matcher = (desc =~ /\[v([0-9]+\.[0-9]+(?:\.[0-9]+)?)\]/)
-            String foundVer = matcher.find() ? "v${matcher.group(1)}" : "unversioned"
+            boolean matched = matcher.find()
+            String foundVer = matched ? "v${matcher.group(1)}" : "unversioned"
+            state.installedScriptVersion = matched ? matcher.group(1) : "unversioned"
             if (settings?.autoUpdateHaScript == true) {
                 String msg = "Warning: ${scriptEntity} is outdated (${foundVer} installed; v${REQUIRED_SCRIPT_VERSION} required). Auto-updating..."
                 log.info msg
@@ -740,6 +768,7 @@ void handleScriptCheckResponse(resp, data) {
             }
         }
     } else if (code == 404) {
+        state.installedScriptVersion = null
         if (settings?.autoUpdateHaScript == true) {
             String msg = "Warning: ${scriptEntity} was not found (HTTP 404). Auto-installing v${REQUIRED_SCRIPT_VERSION}..."
             log.info msg
