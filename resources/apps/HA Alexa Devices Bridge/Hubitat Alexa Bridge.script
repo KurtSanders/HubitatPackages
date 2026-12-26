@@ -1,0 +1,84 @@
+alias: Hubitat Alexa Bridge
+description: Unified dispatcher for Hubitat HA Alexa Devices Bridge [v1.0.0]
+fields:
+  mode:
+    description: "speak | announce | info_skill | text_command | set_volume | set_dnd"
+    required: true
+  entity_id:
+    description: Target notify.*_speak (or notify.*_announce / notify.everywhere_announce) entity_id
+    required: true
+  message:
+    description: Text to speak or announce
+    required: false
+  title:
+    description: Optional announcement title
+    required: false
+  info_skill:
+    description: weather, date, time, traffic, national_news, flash_briefing, fun_fact, or tell_joke
+    required: false
+  text_command:
+    description: Voice-style command text
+    required: false
+  volume:
+    description: Volume percentage (0-100)
+    required: false
+  dnd_enabled:
+    description: Enable (true) or disable (false) physical Echo Do Not Disturb
+    required: false
+sequence:
+  - choose:
+      - conditions: "{{ mode == 'speak' }}"
+        sequence:
+          - action: notify.send_message
+            target:
+              entity_id: "{{ entity_id }}"
+            data:
+              message: "{{ message }}"
+      - conditions: "{{ mode == 'announce' }}"
+        sequence:
+          - action: notify.send_message
+            target:
+              entity_id: "{{ entity_id }}"
+            data:
+              message: "{{ message }}"
+              title: "{{ title | default('Hubitat', true) }}"
+      - conditions: "{{ mode == 'info_skill' }}"
+        sequence:
+          - action: alexa_devices.send_info_skill
+            data:
+              device_id: "{{ device_id(entity_id) }}"
+              info_skill: "{{ info_skill }}"
+      - conditions: "{{ mode == 'text_command' }}"
+        sequence:
+          - action: alexa_devices.send_text_command
+            data:
+              device_id: "{{ device_id(entity_id) }}"
+              text_command: "{{ text_command }}"
+      - conditions: "{{ mode == 'set_volume' }}"
+        sequence:
+          - variables:
+              dev_id: "{{ device_id(entity_id) }}"
+              players: "{{ device_entities(dev_id) | select('match', '^media_player\\.') | list }}"
+          - condition: template
+            value_template: "{{ (players | length) > 0 }}"
+          - action: media_player.volume_set
+            target:
+              entity_id: "{{ players | first }}"
+            data:
+              volume_level: "{{ (volume | float / 100) | round(2) }}"
+      - conditions: "{{ mode == 'set_dnd' }}"
+        sequence:
+          - variables:
+              dev_id: "{{ device_id(entity_id) }}"
+              is_group: "{{ entity_id == 'notify.everywhere_announce' }}"
+              dnd_switches: >-
+                {% if is_group %}
+                  {{ integration_entities('alexa_devices') | select('match', '^switch\\..*_do_not_disturb$') | list }}
+                {% else %}
+                  {{ device_entities(dev_id) | select('match', '^switch\\..*_do_not_disturb$') | list }}
+                {% endif %}
+          - condition: template
+            value_template: "{{ (dnd_switches | length) > 0 }}"
+          - action: "{{ 'switch.turn_on' if (dnd_enabled | bool(false)) else 'switch.turn_off' }}"
+            target:
+              entity_id: "{{ dnd_switches if is_group else (dnd_switches | first) }}"

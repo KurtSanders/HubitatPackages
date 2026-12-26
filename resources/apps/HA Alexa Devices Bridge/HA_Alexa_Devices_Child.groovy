@@ -1,0 +1,419 @@
+/**
+ *  HA Alexa Devices Child (Driver)
+ *
+ *  Copyright 2026 Kurt Sanders (SanderSoft)
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ *  in compliance with the License. You may obtain a copy of the License at:
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ */
+
+import groovy.transform.Field
+
+@Field static final Map<String, String> VOICE_CMD_MAP = [
+    playWeather        : "what is the weather",
+    playTraffic        : "how is the traffic",
+    playFlashBrief     : "play my flash briefing",
+    playFunFact        : "tell me a fun fact",
+    playGoodNews       : "tell me the good news",
+    playJoke           : "tell me a joke",
+    playSingASong      : "sing a song",
+    playTellStory      : "tell me a story",
+    playCalendarToday  : "what is on my calendar today",
+    playCalendarTomorrow: "what is on my calendar tomorrow",
+    playCalendarNext   : "what is my next calendar event"
+]
+
+@Field static final Map<String, String> INFO_SKILL_MAP = [
+    playWeather        : "weather",
+    playTraffic        : "traffic",
+    playFlashBrief     : "flash_briefing",
+    playFunFact        : "fun_fact",
+    playGoodNews       : "national_news"
+]
+
+metadata {
+    definition(
+        name: "HA Alexa Devices Child",
+        namespace: "kurtsanders",
+        author: "SanderSoft",
+        description: "Echo Speaks-compatible child speaker driver backed by Home Assistant alexa_devices bridge."
+    ) {
+        capability "AudioNotification"
+        capability "AudioVolume"
+        capability "MusicPlayer"
+        capability "Notification"
+        capability "Refresh"
+        capability "Sensor"
+        capability "SpeechSynthesis"
+
+        attribute "alarmVolume", "number"
+        attribute "doNotDisturb", "string"
+        attribute "lastAnnouncement", "string"
+        attribute "lastSpeakCmd", "string"
+        attribute "lastUpdated", "string"
+        attribute "mediaSource", "string"
+        attribute "onlineStatus", "string"
+        attribute "status", "string"
+        attribute "volume", "number"
+
+        // Core & speech/announce parity commands
+        command "replayText"
+        command "doNotDisturbOn"
+        command "doNotDisturbOff"
+        command "setAlarmVolume", [[name: "Alarm Volume*", type: "NUMBER", description: "Sets alarm volume state"]]
+        command "renameDevice", [[name: "New Device Name*", type: "STRING", description: "Updates device label"]]
+
+        command "playWeather", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playSingASong", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playFlashBrief", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playFunFact", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playGoodNews", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playTraffic", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playJoke", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playTellStory", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+
+        command "sayGoodbye", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "sayGoodNight", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "sayBirthday", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "sayCompliment", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "sayGoodMorning", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "sayWelcomeHome", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+
+        command "parallelPlayAnnouncement", [[name: "Message to Announce*", type: "STRING"], [name: "Announcement Title", type: "STRING"]]
+        command "playAnnouncement", [[name: "Message to Announce*", type: "STRING"], [name: "Announcement Title", type: "STRING"], [name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playAnnouncementIgnore", [[name: "Message to Announce*", type: "STRING"], [name: "Announcement Title", type: "STRING"], [name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playAnnouncementAll", [[name: "Message to Announce*", type: "STRING"], [name: "Announcement Title", type: "STRING"]]
+
+        command "playCalendarToday", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playCalendarTomorrow", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+        command "playCalendarNext", [[name: "Set Volume", type: "NUMBER"], [name: "Restore Volume", type: "NUMBER"]]
+
+        command "storeCurrentVolume"
+        command "restoreLastVolume"
+        command "togglePlayback"
+        command "setVolumeAndSpeak", [[name: "Volume*", type: "NUMBER"], [name: "Message to Speak*", type: "STRING"]]
+        command "setVolumeSpeakAndRestore", [[name: "Volume*", type: "NUMBER"], [name: "Message to Speak*", type: "STRING"], [name: "Restore Volume", type: "NUMBER"]]
+        command "speechTest"
+        command "speakIgnoreDnd", [[name: "Message to Speak (Ignores Do Not Disturb)*", type: "STRING"], [name: "Set Volume", type: "NUMBER"], [name: "Voice", type: "STRING"]]
+        command "sendTestAnnouncement"
+        command "sendTestAnnouncementAll"
+
+        command "parallelSpeak", [[name: "Message to Speak*", type: "STRING"]]
+        command "parallelSpeakIgnoreDnd", [[name: "Message to Speak (Ignores Do Not Disturb)*", type: "STRING"]]
+        command "voiceCmdAsText", [[name: "Voice Command as Text*", type: "STRING"]]
+    }
+
+    preferences {
+        input "logEnable", "bool", title: "Enable debug logging", defaultValue: true
+        input "sendDevNotifAsAnnouncement", "bool", title: "Send deviceNotification as Announcement", defaultValue: false
+    }
+}
+
+void installed() {
+    sendEvent(name: "status", value: "stopped")
+    sendEvent(name: "onlineStatus", value: "online")
+    sendEvent(name: "doNotDisturb", value: "false")
+    sendEvent(name: "mute", value: "unmuted")
+    if (device.currentValue("level") == null) sendEvent(name: "level", value: 30)
+    if (device.currentValue("volume") == null) sendEvent(name: "volume", value: 30)
+    if (device.currentValue("alarmVolume") == null) sendEvent(name: "alarmVolume", value: 30)
+    initialize()
+}
+
+void updated() {
+    initialize()
+}
+
+void initialize() {
+    if (settings?.logEnable) runIn(1800, "logsOff")
+    sendEvent(name: "lastUpdated", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
+}
+
+void logsOff() {
+    device.updateSetting("logEnable", [value: "false", type: "bool"])
+    log.debug "${device.displayName}: Debug logging auto-disabled"
+}
+
+private String speakerEntityId() {
+    String dni = device.deviceNetworkId ?: ""
+    int idx = dni.indexOf("-ha-alexa-")
+    return (idx >= 0) ? dni.substring(idx + 10) : (state.entityId ?: "")
+}
+
+void refresh() {
+    sendEvent(name: "lastUpdated", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
+    parent?.childInitiatedRefresh()
+}
+
+// --- Speech & Notifications ---
+void speak(String msg, volume = null, String voice = null, Boolean ignoreDnd = false) {
+    if (!msg) return
+    if (!ignoreDnd && device.currentValue("doNotDisturb") == "true") {
+        if (settings?.logEnable) log.debug "${device.displayName}: speak blocked by doNotDisturb"
+        return
+    }
+    if (volume != null) setVolume(volume)
+
+    sendEvent(name: "lastSpeakCmd", value: msg, isStateChange: true)
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: speak('${msg}') -> ${speakerEntityId()}"
+        parent.childSpeak(speakerEntityId(), msg, voice)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for speak()"
+    }
+
+    if (state.restoreAfterSpeak != null) {
+        Integer rVol = state.restoreAfterSpeak as Integer
+        state.remove("restoreAfterSpeak")
+        runIn(2, "restoreVolumeDelayed", [data: [vol: rVol]])
+    }
+}
+
+void restoreVolumeDelayed(Map data) {
+    if (data?.vol != null) setVolume(data.vol)
+}
+
+void speakIgnoreDnd(String msg, volume = null, String voice = null) {
+    speak(msg, volume, voice, true)
+}
+
+void parallelSpeak(String msg) {
+    speak(msg, null, null, false)
+}
+
+void parallelSpeakIgnoreDnd(String msg) {
+    speak(msg, null, null, true)
+}
+
+void setVolumeAndSpeak(volume, String msg) {
+    speak(msg, volume, null, false)
+}
+
+void setVolumeSpeakAndRestore(volume, String msg, restoreVolume = null) {
+    Integer targetRestore = (restoreVolume != null)
+        ? (restoreVolume as Integer)
+        : (device.currentValue("level") != null ? device.currentValue("level").toInteger() : null)
+    if (targetRestore != null) state.restoreAfterSpeak = targetRestore
+    speak(msg, volume, null, false)
+}
+
+void replayText() {
+    String lastMsg = device.currentValue("lastSpeakCmd")?.toString()
+    if (lastMsg) speak(lastMsg)
+}
+
+void speechTest(String ttsMsg = null) {
+    speak(ttsMsg ?: "Testing Home Assistant Alexa bridge on ${device.displayName}.")
+}
+
+void deviceNotification(String msg) {
+    if (!msg) return
+    if (settings?.sendDevNotifAsAnnouncement) {
+        playAnnouncement(msg)
+    } else {
+        speak(msg)
+    }
+}
+
+void playText(String msg, volume = null) {
+    speak(msg, volume, null, false)
+}
+
+void playTextAndResume(String text, volume = null) {
+    if (volume != null) setVolumeSpeakAndRestore(volume, text, null)
+    else speak(text)
+}
+
+void playTextAndRestore(String text, volume = null) {
+    if (volume != null) setVolumeSpeakAndRestore(volume, text, null)
+    else speak(text)
+}
+
+// --- Announcements ---
+void playAnnouncement(String msg, String title = null, volume = null, restoreVolume = null) {
+    if (!msg) return
+    if (volume != null) setVolume(volume)
+    String formatted = title ? "${title}: ${msg}" : msg
+    sendEvent(name: "lastAnnouncement", value: formatted, isStateChange: true)
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: playAnnouncement('${formatted}') -> ${speakerEntityId()}"
+        parent.childAnnounce(speakerEntityId(), msg, title, false)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for playAnnouncement()"
+    }
+    if (restoreVolume != null) runIn(2, "restoreVolumeDelayed", [data: [vol: (restoreVolume as Integer)]])
+}
+
+void playAnnouncementIgnore(String msg, String title = null, volume = null, restoreVolume = null) {
+    playAnnouncement(msg, title, volume, restoreVolume)
+}
+
+void parallelPlayAnnouncement(String msg, String title = null) {
+    playAnnouncement(msg, title, null, null)
+}
+
+void playAnnouncementAll(String msg, String title = null) {
+    if (!msg) return
+    String formatted = title ? "${title}: ${msg}" : msg
+    sendEvent(name: "lastAnnouncement", value: formatted, isStateChange: true)
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: playAnnouncementAll('${formatted}') -> notify.everywhere_announce"
+        parent.childAnnounce("notify.everywhere_announce", msg, title, true)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for playAnnouncementAll()"
+    }
+}
+
+void sendTestAnnouncement() {
+    playAnnouncement("Bridge announcement test on ${device.displayName}", "Hubitat")
+}
+
+void sendTestAnnouncementAll() {
+    playAnnouncementAll("Bridge announcement test across all speakers", "Hubitat")
+}
+
+// --- Voice Commands ---
+void voiceCmdAsText(String cmd) {
+    if (!cmd) return
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: voiceCmdAsText('${cmd}') -> ${speakerEntityId()}"
+        parent.childVoiceCmd(speakerEntityId(), cmd)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for voiceCmdAsText()"
+    }
+}
+
+// --- Volume & DND ---
+void setVolume(vol) {
+    if (vol == null) return
+    Integer level = Math.max(0, Math.min(100, (vol as BigDecimal).intValue()))
+    sendEvent(name: "level", value: level)
+    sendEvent(name: "volume", value: level)
+    sendEvent(name: "mute", value: (level == 0) ? "muted" : "unmuted")
+    if (parent) {
+        parent.childSetVolume(speakerEntityId(), level)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for setVolume()"
+    }
+}
+
+void setLevel(level, duration = null) {
+    setVolume(level)
+}
+
+void volumeUp() {
+    Integer cur = (device.currentValue("level") ?: 30).toInteger()
+    setVolume(Math.min(100, cur + 5))
+}
+
+void volumeDown() {
+    Integer cur = (device.currentValue("level") ?: 30).toInteger()
+    setVolume(Math.max(0, cur - 5))
+}
+
+void mute() {
+    Integer cur = (device.currentValue("level") ?: 30).toInteger()
+    if (cur > 0) state.muteLevel = cur
+    setVolume(0)
+}
+
+void unmute() {
+    Integer target = (state.muteLevel != null) ? (state.muteLevel as Integer) : 30
+    state.remove("muteLevel")
+    setVolume(target)
+}
+
+void storeCurrentVolume() {
+    if (device.currentValue("level") != null) {
+        state.svVolume = device.currentValue("level").toInteger()
+    }
+}
+
+void restoreLastVolume() {
+    if (state.svVolume != null) {
+        setVolume(state.svVolume as Integer)
+    }
+}
+
+void setAlarmVolume(vol) {
+    if (vol == null) return
+    sendEvent(name: "alarmVolume", value: Math.max(0, Math.min(100, (vol as BigDecimal).intValue())))
+}
+
+void doNotDisturbOn() {
+    sendEvent(name: "doNotDisturb", value: "true")
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: setDnd(true) -> ${speakerEntityId()}"
+        parent.childSetDnd(speakerEntityId(), true)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for doNotDisturbOn()"
+    }
+}
+
+void doNotDisturbOff() {
+    sendEvent(name: "doNotDisturb", value: "false")
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: setDnd(false) -> ${speakerEntityId()}"
+        parent.childSetDnd(speakerEntityId(), false)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for doNotDisturbOff()"
+    }
+}
+
+void renameDevice(String name) {
+    if (name) device.setLabel(name)
+}
+
+// --- Media Capability Stubs (for Rule Machine compatibility) ---
+void play() { sendEvent(name: "status", value: "playing") }
+void pause() { sendEvent(name: "status", value: "paused") }
+void stop() { sendEvent(name: "status", value: "stopped") }
+void togglePlayback() { (device.currentValue("status") == "playing") ? pause() : play() }
+void previousTrack() {}
+void nextTrack() {}
+void setTrack(String uri, String metaData = null) {}
+void resumeTrack(uri = null) {}
+void restoreTrack(uri = null) {}
+void playTrack(String uri, volume = null) { if (volume != null) setVolume(volume) }
+void playTrackAndResume(String uri, volume = null) { playTrack(uri, volume) }
+void playTrackAndRestore(String uri, volume = null) { playTrack(uri, volume) }
+
+// --- Info Skills & Voice Routes ---
+private void execMappedRoute(String cmdName, volume = null, restoreVolume = null) {
+    Integer prevVol = (restoreVolume != null) ? (restoreVolume as Integer)
+        : (volume != null && device.currentValue("level") != null ? device.currentValue("level").toInteger() : null)
+    if (volume != null) setVolume(volume)
+
+    String skill = INFO_SKILL_MAP[cmdName]
+    if (skill && parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: infoSkill('${skill}') -> ${speakerEntityId()}"
+        parent.childInfoSkill(speakerEntityId(), skill)
+    } else if (VOICE_CMD_MAP[cmdName]) {
+        voiceCmdAsText(VOICE_CMD_MAP[cmdName])
+    } else if (settings?.logEnable) {
+        log.warn "${device.displayName}: no route mapped for ${cmdName}"
+    }
+
+    if (prevVol != null) runIn(3, "restoreVolumeDelayed", [data: [vol: prevVol]])
+}
+
+void playWeather(volume = null, restoreVolume = null) { execMappedRoute("playWeather", volume, restoreVolume) }
+void playTraffic(volume = null, restoreVolume = null) { execMappedRoute("playTraffic", volume, restoreVolume) }
+void playFlashBrief(volume = null, restoreVolume = null) { execMappedRoute("playFlashBrief", volume, restoreVolume) }
+void playFunFact(volume = null, restoreVolume = null) { execMappedRoute("playFunFact", volume, restoreVolume) }
+void playGoodNews(volume = null, restoreVolume = null) { execMappedRoute("playGoodNews", volume, restoreVolume) }
+void playJoke(volume = null, restoreVolume = null) { execMappedRoute("playJoke", volume, restoreVolume) }
+void playSingASong(volume = null, restoreVolume = null) { execMappedRoute("playSingASong", volume, restoreVolume) }
+void playTellStory(volume = null, restoreVolume = null) { execMappedRoute("playTellStory", volume, restoreVolume) }
+void playCalendarToday(volume = null, restoreVolume = null) { execMappedRoute("playCalendarToday", volume, restoreVolume) }
+void playCalendarTomorrow(volume = null, restoreVolume = null) { execMappedRoute("playCalendarTomorrow", volume, restoreVolume) }
+void playCalendarNext(volume = null, restoreVolume = null) { execMappedRoute("playCalendarNext", volume, restoreVolume) }
+
+void sayGoodbye(volume = null, restoreVolume = null) { speak("Goodbye.", volume, null, false) }
+void sayGoodNight(volume = null, restoreVolume = null) { speak("Good night.", volume, null, false) }
+void sayBirthday(volume = null, restoreVolume = null) { speak("Happy birthday!", volume, null, false) }
+void sayCompliment(volume = null, restoreVolume = null) { speak("You're doing great!", volume, null, false) }
+void sayGoodMorning(volume = null, restoreVolume = null) { speak("Good morning!", volume, null, false) }
+void sayWelcomeHome(volume = null, restoreVolume = null) { speak("Welcome home!", volume, null, false) }
