@@ -14,6 +14,12 @@ import groovy.json.JsonSlurper
 import groovy.transform.Field
 
 @Field static final String REQUIRED_SCRIPT_VERSION = "1.1.0"
+@Field static final List<String> REQUIRED_SCRIPT_FIELDS = [
+    "mode", "entity_id", "message", "title", "info_skill", "text_command", "volume", "dnd_enabled", "sound"
+]
+@Field static final List<String> REQUIRED_SCRIPT_MODES = [
+    "speak", "announce", "info_skill", "text_command", "set_volume", "set_dnd", "send_sound"
+]
 
 definition(
     name: "HA Alexa Devices Manager",
@@ -42,6 +48,12 @@ def setupPage() {
         if (settings?.jsonFileName == null) app.updateSetting("jsonFileName", [value: "ha_alexa_speakers.json", type: "text"])
         if (settings?.autoUpdateHaScript == null) app.updateSetting("autoUpdateHaScript", [value: "true", type: "bool"])
         runIn(1800, "logsOff")
+    }
+
+    // Live-verify the HA script version on app launch (throttled to 10s so submitOnChange edits don't spam HA)
+    long nowMs = now()
+    if (hasCommittedCredentials() && (nowMs - ((state.lastScriptCheckMs ?: 0) as long)) > 10000L) {
+        verifyHaScriptLive()
     }
 
     boolean hasBridge = (getBridgeDevice() != null)
@@ -324,6 +336,104 @@ private boolean isHaScriptVersionOk() {
     String inst = state.lastScriptInstallStatus?.toString() ?: ""
     return (conn.contains("verified") && conn.contains(expectedTag)) ||
            (inst.contains("Installed/updated") && inst.contains(expectedTag))
+}
+
+private Map validateHaScriptConfig(def cfg) {
+    String desc = cfg?.description?.toString() ?: ""
+    String expectedTag = "[v${REQUIRED_SCRIPT_VERSION}]"
+    def matcher = (desc =~ /\[v([0-9]+\.[0-9]+(?:\.[0-9]+)?)\]/)
+    boolean hasVer = matcher.find()
+    String foundVer = hasVer ? matcher.group(1) : "unversioned"
+    boolean versionOk = desc.contains(expectedTag)
+
+    Map fieldsMap = (cfg?.fields instanceof Map) ? (cfg.fields as Map) : [:]
+    List<String> missingFields = REQUIRED_SCRIPT_FIELDS.findAll { !fieldsMap.containsKey(it) }
+
+    String seqText = ""
+    try {
+        seqText = JsonOutput.toJson(cfg?.sequence ?: [])
+    } catch (Exception e) {
+        seqText = (cfg?.sequence ?: "").toString()
+    }
+    List<String> missingModes = REQUIRED_SCRIPT_MODES.findAll { mode ->
+        !(seqText =~ /mode\s*==\s*['"]${mode}['"]/)
+    }
+
+    List<String> issues = []
+    if (!versionOk) issues << "version ${foundVer == 'unversioned' ? 'unversioned' : 'v' + foundVer} installed; v${REQUIRED_SCRIPT_VERSION} required"
+    if (missingFields) issues << "missing field(s): ${missingFields.join(', ')}"
+    if (missingModes) issues << "missing mode(s): ${missingModes.join(', ')}"
+
+    return [
+        ok           : (issues.size() == 0),
+        version      : foundVer,
+        missingFields: missingFields,
+        missingModes : missingModes,
+        reason       : issues.join("; ")
+    ]
+}
+
+private void verifyHaScriptLive() {
+    state.lastScriptCheckMs = now()
+    String base = effectiveHaBaseUrl()
+    String token = settings?.haToken?.toString()?.trim()
+    if (!base || !token) return
+
+    String scriptEntity = effectiveScriptEntity()
+    String slug = scriptServiceSlug()
+    Map params = [
+        uri        : "${base}/api/config/script/config/${slug}",
+        headers    : [
+            "Authorization": "Bearer ${token}",
+            "Content-Type" : "application/json"
+        ],
+        contentType: "application/json",
+        timeout    : 5
+    ]
+
+    try {
+        httpGet(params) { resp ->
+            int code = resp?.status ?: 0
+            if (code in [200, 201]) {
+                Map check = validateHaScriptConfig(resp?.data)
+                if (check.ok) {
+                    state.installedScriptVersion = REQUIRED_SCRIPT_VERSION
+                    state.lastConnStatus = "Connected to Home Assistant at ${base} and verified ${scriptEntity} [v${REQUIRED_SCRIPT_VERSION}] (all ${REQUIRED_SCRIPT_MODES.size()} modes & ${REQUIRED_SCRIPT_FIELDS.size()} fields) is loaded."
+                } else {
+                    state.installedScriptVersion = "invalid"
+                    if (settings?.autoUpdateHaScript == true) {
+                        log.info "${scriptEntity} failed verification (${check.reason}). Auto-updating on launch..."
+                        installOrUpdateHaScript()
+                    } else {
+                        String msg = "HA script is outdated (${check.reason}). Click Install / Update HA Script below."
+                        log.warn msg
+                        state.lastConnStatus = msg
+                        state.lastStatus = msg
+                    }
+                }
+            }
+        }
+    } catch (groovyx.net.http.HttpResponseException e) {
+        int code = e.statusCode ?: 0
+        if (code == 404) {
+            state.installedScriptVersion = null
+            if (settings?.autoUpdateHaScript == true) {
+                log.info "${scriptEntity} not found (HTTP 404). Auto-installing v${REQUIRED_SCRIPT_VERSION} on launch..."
+                installOrUpdateHaScript()
+            } else {
+                String msg = "Connected to Home Assistant at ${base}, but ${scriptEntity} was not found (HTTP 404)."
+                log.warn msg
+                state.lastConnStatus = msg
+                state.lastStatus = msg
+            }
+        } else if (code == 401) {
+            state.lastConnStatus = "Warning: Home Assistant is reachable at ${base}, but token was rejected (HTTP 401)."
+        } else {
+            state.lastConnStatus = "Warning: Checking ${scriptEntity} returned HTTP ${code}."
+        }
+    } catch (Exception e) {
+        state.lastConnStatus = "Failed connecting to ${base}: ${e.message}"
+    }
 }
 
 private String getHubSecurityCookie() {
@@ -650,7 +760,29 @@ void installOrUpdateHaScript() {
         timeout           : 15
     ]
     if (settings?.logEnable) log.debug "Installing/updating HA script ${scriptEntity} [v${REQUIRED_SCRIPT_VERSION}] at ${params.uri}"
-    asynchttpPost("handleScriptInstallResponse", params, [base: base, scriptEntity: scriptEntity])
+    try {
+        httpPost(params) { resp ->
+            int code = resp?.status ?: 0
+            if (code in [200, 201]) {
+                String msg = "Installed/updated ${scriptEntity} [v${REQUIRED_SCRIPT_VERSION}] in Home Assistant (HTTP ${code})."
+                log.info msg
+                state.installedScriptVersion = REQUIRED_SCRIPT_VERSION
+                state.lastScriptInstallStatus = msg
+                state.lastConnStatus = "Connected to Home Assistant at ${base} and verified ${scriptEntity} [v${REQUIRED_SCRIPT_VERSION}] is loaded."
+                state.lastStatus = msg
+            } else {
+                String msg = "Failed updating ${scriptEntity}: HTTP ${code}"
+                log.warn msg
+                state.lastScriptInstallStatus = msg
+                state.lastStatus = msg
+            }
+        }
+    } catch (Exception e) {
+        String msg = "Failed updating ${scriptEntity}: ${e.message}"
+        log.warn msg
+        state.lastScriptInstallStatus = msg
+        state.lastStatus = msg
+    }
 }
 
 void handleScriptInstallResponse(resp, data) {
@@ -735,33 +867,29 @@ void handleScriptCheckResponse(resp, data) {
     String base = data?.base ?: effectiveHaBaseUrl()
     String scriptEntity = data?.scriptEntity ?: effectiveScriptEntity()
     if (code in [200, 201]) {
-        String desc = ""
+        def cfg = null
         try {
-            def cfg = resp?.data ? new JsonSlurper().parseText(resp.data.toString()) : null
-            desc = cfg?.description?.toString() ?: ""
+            cfg = resp?.data ? new JsonSlurper().parseText(resp.data.toString()) : null
         } catch (Exception e) {
             if (settings?.logEnable) log.debug "Could not parse script config JSON: ${e.message}"
         }
-        String expectedTag = "[v${REQUIRED_SCRIPT_VERSION}]"
-        if (desc.contains(expectedTag)) {
-            String msg = "Connected to Home Assistant at ${base} and verified ${scriptEntity} ${expectedTag} is loaded."
+        Map check = validateHaScriptConfig(cfg)
+        if (check.ok) {
+            String msg = "Connected to Home Assistant at ${base} and verified ${scriptEntity} [v${REQUIRED_SCRIPT_VERSION}] (all ${REQUIRED_SCRIPT_MODES.size()} modes & ${REQUIRED_SCRIPT_FIELDS.size()} fields) is loaded."
             log.info msg
             state.installedScriptVersion = REQUIRED_SCRIPT_VERSION
             state.lastConnStatus = msg
             state.lastStatus = msg
         } else {
-            def matcher = (desc =~ /\[v([0-9]+\.[0-9]+(?:\.[0-9]+)?)\]/)
-            boolean matched = matcher.find()
-            String foundVer = matched ? "v${matcher.group(1)}" : "unversioned"
-            state.installedScriptVersion = matched ? matcher.group(1) : "unversioned"
+            state.installedScriptVersion = "invalid"
             if (settings?.autoUpdateHaScript == true) {
-                String msg = "Warning: ${scriptEntity} is outdated (${foundVer} installed; v${REQUIRED_SCRIPT_VERSION} required). Auto-updating..."
+                String msg = "Warning: ${scriptEntity} failed verification (${check.reason}). Auto-updating..."
                 log.info msg
                 state.lastConnStatus = msg
                 state.lastStatus = msg
                 installOrUpdateHaScript()
             } else {
-                String msg = "Warning: ${scriptEntity} is outdated (${foundVer} installed; v${REQUIRED_SCRIPT_VERSION} required). Click Install / Update HA Script below."
+                String msg = "Warning: ${scriptEntity} is outdated (${check.reason}). Click Install / Update HA Script below."
                 log.warn msg
                 state.lastConnStatus = msg
                 state.lastStatus = msg
