@@ -17,6 +17,19 @@
       "id": "e2e6903b-cfa3-463c-901f-ed9364212df2"
     },
     {
+      "name": "HA Alexa Devices Bridge",
+      "category": "Integrations",
+      "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/packageManifest.json",
+      "description": "Local-first, cookie-free Alexa TTS, announcements, voice commands, info skills, volume control, and physical Do Not Disturb sync for Hubitat Elevation via Home Assistant's native alexa_devices integration. Automatically verifies HA and installs/updates its 6-mode bridge script [v1.0.0] with zero manual YAML required.",
+      "tags": [
+        "Integrations",
+        "Notifications",
+        "Voice Assistants",
+        "LAN"
+      ],
+      "id": "a6b3c801-2d47-4f0e-8b1c-6d7e0f1a2b3c"
+    },
+    {
       "name": "Ecovacs GOAT A3000 Mower (Home Assistant WebSocket)",
       "category": "Integrations",
       "location": "https://raw.githubusercontent.com/kurtsanders/Hubitat-Ecovacs-GOAT-Mower/main/packageManifest.json",
@@ -26,7 +39,8 @@
         "Monitoring",
         "Integrations",
         "Appliances"
-      ]
+    ],
+      "id": "5c4643f1-889f-402c-8724-d858ff8162a4"
     },
     {
       "name": "Daikin HVAC Split Manager",
