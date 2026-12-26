@@ -1,6 +1,6 @@
 # 🔊 HA Alexa Devices Bridge for Hubitat Elevation
 
-`🟢 Platform: Hubitat Elevation` · `🔵 Backend: Home Assistant alexa_devices` · `🟣 Script: script.hubitat_alexa_bridge [v1.2.0]` · `📦 Package: v1.2.0` · `⚪ License: Apache 2.0`
+`🟢 Platform: Hubitat Elevation` · `🔵 Backend: Home Assistant alexa_devices` · `🟣 Script: script.hubitat_alexa_bridge [v1.2.0]` · `📦 Package: v1.2.1` · `⚪ License: Apache 2.0`
 
 > **Local-first, cookie-free Alexa TTS, announcements, voice commands, info skills, sounds, sequence commands, volume control, and physical Do Not Disturb sync for Hubitat Elevation** — powered by Home Assistant's native `alexa_devices` integration. No Echo Speaks server, no Raspberry Pi cookie renewals, and zero external TTS dependencies.
 
@@ -14,7 +14,7 @@
 - 🟣 **Single Unified HA Script** — Routes **7 modes** (`speak`, `announce`, `info_skill`, `text_command`, `set_volume`, `set_dnd`, `send_sound`) through one Home Assistant script (`script.hubitat_alexa_bridge [v1.2.0]`).
 - 🟠 **Echo Speaks-Compatible Child Driver** — Implements `SpeechSynthesis`, `Notification`, `AudioNotification`, `AudioVolume`, and `MusicPlayer` capabilities plus Rule Machine parity commands (`voiceCmdAsText`, `playWeather`, `playAnnouncementAll`, `setVolumeSpeakAndRestore`, `playSoundByName`, `executeSequenceCommand`, `doNotDisturbOn`/`Off`, and more).
 - 🔔 **Chime-Free Speak vs. Chime Announce** — Individual speakers store both `notify.*_speak` (chime-free TTS) and `notify.*_announce` (plays the Alexa "da-ding" chime before speaking). Whole-house `playAnnouncementAll()` uses `notify.everywhere_announce`.
-- 📢 **Group-Wide Volume, DND & Announcements** — Supports `notify.everywhere_announce` for whole-house announcements, fans out `set_volume` across all `media_player.*` entities (syncing sibling child `level`/`volume`/`mute`), and toggles `switch.*_do_not_disturb` across all Echo devices in the integration when called on the Everywhere group.
+- 📢 **Group-Wide Volume, DND & Custom Zones** — Auto-discovers **Everywhere** (`notify.everywhere_announce`) and custom Alexa speaker groups/zones (any standalone `notify.*_announce` without a `*_speak` sibling) for announcements. Group-wide `set_volume` and `set_dnd` fan out across all `alexa_devices` entities (syncing sibling child `level`/`volume`/`mute` and DND) when called on **Everywhere**.
 - 🧼 **Clean Naming, Clear Debug Logs & Uninstall Hygiene** — Strips `(notify.*)` suffixes and `[Existing]`/`[Available]` tags automatically, preserves DNIs on speaker renames, logs the exact wrapper command invoked (`playTextAndResume`, `playTextAndRestore`, `setVolumeSpeakAndRestore`, etc.), auto-disables debug logging after 30 minutes, and deletes `ha_alexa_speakers.json` from File Manager on uninstall.
 
 ---
@@ -74,7 +74,7 @@ flowchart LR
 | **`HA_Alexa_Devices_Bridge.groovy`** | Hubitat **Parent Driver** | Stores HA credentials, syncs child speakers (incl. `announceEntityId`), calls `script.hubitat_alexa_bridge`, routes `childSendSound`, syncs group volume & DND state |
 | **`HA_Alexa_Devices_Child.groovy`** | Hubitat **Child Driver** | Echo Speaks-compatible commands, capabilities, info skills, voice commands, `playSoundByName()`, `executeSequenceCommand()`, `notify.*_announce` routing, exact command debug logging, physical DND sync |
 | **`Hubitat Alexa Bridge.script`** | Home Assistant **Script** | Reference YAML for the unified 7-mode dispatcher (`[v1.2.0]`) — auto-installed by the Manager app |
-| **`packageManifest.json`** | **HPM** Manifest | Hubitat Package Manager metadata (`v1.2.0`) for the 1 app + 2 drivers suite |
+| **`packageManifest.json`** | **HPM** Manifest | Hubitat Package Manager metadata (`v1.2.1`) for the 1 app + 2 drivers suite |
 | **`Jinja2 Helper Template.txt`** | HA **Template** | Optional manual export template matching the app's built-in discovery query (includes `announce_entity_id`) |
 
 *(Note: `ha_alexa_speakers.json` is generated automatically in Hubitat File Manager at runtime and isn't committed to this repository.)*
@@ -148,6 +148,7 @@ If you prefer not to use HPM or automatic script installation, you can still ins
 
 ## 📝 Release History
 
+- **v1.2.1 (2026-12-26):** Updated speaker discovery and export (`HA_Alexa_Devices_Manager.groovy` & `Jinja2 Helper Template.txt`) to include custom Alexa speaker groups/zones (any standalone `notify.*_announce` entity without a matching `*_speak` sibling) for announcements, while skipping fuzzy `media_player`/`do_not_disturb` matching on standalone groups. Group-wide `set_volume` and `set_dnd` remain scoped to `notify.everywhere_announce`. HA script stays at `[v1.2.0]` (no script update required).
 - **v1.2.0 (2026-12-26):** Updated `set_volume` in `script.hubitat_alexa_bridge [v1.2.0]` to fan out to all `media_player.*` entities exposed by `alexa_devices` when called on the **Everywhere** group (`notify.everywhere_announce`), matching `set_dnd`, and updated `HA_Alexa_Devices_Bridge.groovy` to sync sibling child `level`, `volume`, and `mute` attributes.
 - **v1.1.1 (2026-12-26):** Fixed individual-speaker `playAnnouncement()` to target `notify.*_announce` (with automatic fallback from `_speak`) so the Alexa notification chime plays on single Echo devices. Added exact entry-point debug logging (including `volume`, `restoreVolume`, and resolved `announce` entity) for wrapper commands such as `playTextAndResume`, `playTextAndRestore`, `setVolumeSpeakAndRestore`, `setVolumeAndSpeak`, and `deviceNotification`.
 - **v1.1.0 (2026-12-26):** Added `executeSequenceCommand()` and `playSoundByName()` plus the 7th `send_sound` mode (`alexa_devices.send_sound`) in `script.hubitat_alexa_bridge [v1.1.0]`. Added live launch verification, structural script validation (7 modes & 9 fields), red mismatch banners + hard **Next** gate, and synchronous script install/update.

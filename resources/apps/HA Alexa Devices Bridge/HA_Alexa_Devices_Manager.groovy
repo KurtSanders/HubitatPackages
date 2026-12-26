@@ -922,8 +922,16 @@ void checkAlexaDevicesInHA(String base, String token) {
     String template = '''
 {% set ents = integration_entities('alexa_devices') %}
 {% set speakers = ents | select('match', '^notify\\..*_speak$') | list %}
-{% set groups = ents | select('equalto', 'notify.everywhere_announce') | list %}
-{{ {'total': ents | length, 'speakers': speakers | length, 'groups': groups | length} | tojson }}
+{% set ns = namespace(groups=[]) %}
+{% for eid in ents %}
+  {% if eid.startswith('notify.') and eid.endswith('_announce') %}
+    {% set base_name = eid | regex_replace('^notify\\.', '') | regex_replace('_announce$', '') %}
+    {% if ('notify.' ~ base_name ~ '_speak') not in speakers %}
+      {% set ns.groups = ns.groups + [eid] %}
+    {% endif %}
+  {% endif %}
+{% endfor %}
+{{ {'total': ents | length, 'speakers': speakers | length, 'groups': ns.groups | length} | tojson }}
 '''.trim()
 
     Map params = [
@@ -963,7 +971,7 @@ void handleAlexaCheckResponse(resp, data) {
             log.warn msg
             state.lastAlexaCheckStatus = msg
         } else {
-            String groupNote = (groups > 0) ? " + Everywhere group" : ""
+            String groupNote = (groups > 0) ? " + ${groups} speaker group(s)" : ""
             String msg = "Found ${speakers} Echo speaker(s)${groupNote} via 'alexa_devices'."
             log.info msg
             state.lastAlexaCheckStatus = msg
@@ -991,13 +999,15 @@ void exportSpeakersFromHA() {
 {% else %}
   {% set media_players = ents | select('match', '^media_player\\.') | list %}
   {% set dnd_switches = ents | select('match', '^switch\\..*_do_not_disturb$') | list %}
+  {% set speak_notifiers = ents | select('match', '^notify\\..*_speak$') | list %}
   {% set announce_notifiers = ents | select('match', '^notify\\..*_announce$') | list %}
   {% set ns = namespace(items=[]) %}
   {% for eid in ents %}
-    {% if eid.startswith('notify.') and (eid.endswith('_speak') or eid == 'notify.everywhere_announce') %}
-      {% set base_name = eid | regex_replace('^notify\\.', '') | regex_replace('_(speak|announce)$', '') %}
-      {% set mp_match = media_players | select('search', base_name) | first | default('') %}
-      {% set dnd_match = dnd_switches | select('search', base_name) | first | default('') %}
+    {% set base_name = eid | regex_replace('^notify\\.', '') | regex_replace('_(speak|announce)$', '') %}
+    {% set is_standalone_group = eid.endswith('_announce') and (('notify.' ~ base_name ~ '_speak') not in speak_notifiers) %}
+    {% if eid.startswith('notify.') and (eid.endswith('_speak') or is_standalone_group) %}
+      {% set mp_match = '' if is_standalone_group else (media_players | select('search', base_name) | first | default('')) %}
+      {% set dnd_match = '' if is_standalone_group else (dnd_switches | select('search', base_name) | first | default('')) %}
       {% set ann_match = eid if eid.endswith('_announce') else (announce_notifiers | select('equalto', 'notify.' ~ base_name ~ '_announce') | first | default('')) %}
       {% set entry = {
         'name': state_attr(eid, 'friendly_name') or eid,
@@ -1072,7 +1082,7 @@ void handleTemplateExportResponse(resp, data) {
         }
 
         if (parsed.size() == 0) {
-            String msg = "Found 'alexa_devices', but no notify.*_speak or notify.everywhere_announce entities were exposed."
+            String msg = "Found 'alexa_devices', but no notify.*_speak or speaker group notify.*_announce entities were exposed."
             log.warn msg
             state.lastExportStatus = msg
             return
