@@ -151,6 +151,16 @@ private String speakerEntityId() {
     return (idx >= 0) ? dni.substring(idx + 10) : (state.entityId ?: "")
 }
 
+private String announceEntityId() {
+    String speakId = speakerEntityId()
+    if (!speakId) return ""
+    if (speakId.endsWith("_announce")) return speakId
+    String stored = device.getDataValue("announceEntityId")?.toString()?.trim()
+    if (stored) return stored
+    // Fallback for existing child devices prior to re-export: swap _speak -> _announce
+    return speakId.endsWith("_speak") ? speakId.replaceFirst(/_speak$/, "_announce") : speakId
+}
+
 void refresh() {
     sendEvent(name: "lastUpdated", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
     parent?.childInitiatedRefresh()
@@ -167,7 +177,10 @@ void speak(String msg, volume = null, String voice = null, Boolean ignoreDnd = f
 
     sendEvent(name: "lastSpeakCmd", value: msg, isStateChange: true)
     if (parent) {
-        if (settings?.logEnable) log.debug "${device.displayName}: speak('${msg}') -> ${speakerEntityId()}"
+        if (settings?.logEnable) {
+            String dndTag = ignoreDnd ? ", ignoreDnd=true" : ""
+            log.debug "${device.displayName}: speak('${msg}'${dndTag}) -> ${speakerEntityId()}"
+        }
         parent.childSpeak(speakerEntityId(), msg, voice)
     } else {
         log.warn "${device.displayName}: No parent bridge device found for speak()"
@@ -176,27 +189,35 @@ void speak(String msg, volume = null, String voice = null, Boolean ignoreDnd = f
     if (state.restoreAfterSpeak != null) {
         Integer rVol = state.restoreAfterSpeak as Integer
         state.remove("restoreAfterSpeak")
+        if (settings?.logEnable) log.debug "${device.displayName}: Scheduling restoreVolumeDelayed(vol=${rVol}) in 2s"
         runIn(2, "restoreVolumeDelayed", [data: [vol: rVol]])
     }
 }
 
 void restoreVolumeDelayed(Map data) {
-    if (data?.vol != null) setVolume(data.vol)
+    if (data?.vol != null) {
+        if (settings?.logEnable) log.debug "${device.displayName}: restoreVolumeDelayed(vol=${data.vol})"
+        setVolume(data.vol)
+    }
 }
 
 void speakIgnoreDnd(String msg, volume = null, String voice = null) {
+    if (settings?.logEnable) log.debug "${device.displayName}: speakIgnoreDnd('${msg}', volume=${volume})"
     speak(msg, volume, voice, true)
 }
 
 void parallelSpeak(String msg) {
+    if (settings?.logEnable) log.debug "${device.displayName}: parallelSpeak('${msg}')"
     speak(msg, null, null, false)
 }
 
 void parallelSpeakIgnoreDnd(String msg) {
+    if (settings?.logEnable) log.debug "${device.displayName}: parallelSpeakIgnoreDnd('${msg}')"
     speak(msg, null, null, true)
 }
 
 void setVolumeAndSpeak(volume, String msg) {
+    if (settings?.logEnable) log.debug "${device.displayName}: setVolumeAndSpeak(volume=${volume}, msg='${msg}')"
     speak(msg, volume, null, false)
 }
 
@@ -204,12 +225,16 @@ void setVolumeSpeakAndRestore(volume, String msg, restoreVolume = null) {
     Integer targetRestore = (restoreVolume != null)
         ? (restoreVolume as Integer)
         : (device.currentValue("level") != null ? device.currentValue("level").toInteger() : null)
+    if (settings?.logEnable) {
+        log.debug "${device.displayName}: setVolumeSpeakAndRestore(volume=${volume}, msg='${msg}', restoreVolume=${targetRestore})"
+    }
     if (targetRestore != null) state.restoreAfterSpeak = targetRestore
     speak(msg, volume, null, false)
 }
 
 void replayText() {
     String lastMsg = device.currentValue("lastSpeakCmd")?.toString()
+    if (settings?.logEnable) log.debug "${device.displayName}: replayText() -> '${lastMsg}'"
     if (lastMsg) speak(lastMsg)
 }
 
@@ -220,22 +245,27 @@ void speechTest(String ttsMsg = null) {
 void deviceNotification(String msg) {
     if (!msg) return
     if (settings?.sendDevNotifAsAnnouncement) {
+        if (settings?.logEnable) log.debug "${device.displayName}: deviceNotification('${msg}') -> playAnnouncement()"
         playAnnouncement(msg)
     } else {
+        if (settings?.logEnable) log.debug "${device.displayName}: deviceNotification('${msg}') -> speak()"
         speak(msg)
     }
 }
 
 void playText(String msg, volume = null) {
+    if (settings?.logEnable) log.debug "${device.displayName}: playText('${msg}', volume=${volume})"
     speak(msg, volume, null, false)
 }
 
 void playTextAndResume(String text, volume = null) {
+    if (settings?.logEnable) log.debug "${device.displayName}: playTextAndResume('${text}', volume=${volume})"
     if (volume != null) setVolumeSpeakAndRestore(volume, text, null)
     else speak(text)
 }
 
 void playTextAndRestore(String text, volume = null) {
+    if (settings?.logEnable) log.debug "${device.displayName}: playTextAndRestore('${text}', volume=${volume})"
     if (volume != null) setVolumeSpeakAndRestore(volume, text, null)
     else speak(text)
 }
@@ -245,14 +275,18 @@ void playAnnouncement(String msg, String title = null, volume = null, restoreVol
     if (!msg) return
     if (volume != null) setVolume(volume)
     String formatted = title ? "${title}: ${msg}" : msg
+    String targetEid = announceEntityId()
     sendEvent(name: "lastAnnouncement", value: formatted, isStateChange: true)
     if (parent) {
-        if (settings?.logEnable) log.debug "${device.displayName}: playAnnouncement('${formatted}') -> ${speakerEntityId()}"
-        parent.childAnnounce(speakerEntityId(), msg, title, false)
+        if (settings?.logEnable) log.debug "${device.displayName}: playAnnouncement('${formatted}', volume=${volume}, restoreVolume=${restoreVolume}) -> ${targetEid}"
+        parent.childAnnounce(targetEid, msg, title, false)
     } else {
         log.warn "${device.displayName}: No parent bridge device found for playAnnouncement()"
     }
-    if (restoreVolume != null) runIn(2, "restoreVolumeDelayed", [data: [vol: (restoreVolume as Integer)]])
+    if (restoreVolume != null) {
+        if (settings?.logEnable) log.debug "${device.displayName}: Scheduling restoreVolumeDelayed(vol=${restoreVolume}) in 2s"
+        runIn(2, "restoreVolumeDelayed", [data: [vol: (restoreVolume as Integer)]])
+    }
 }
 
 void playAnnouncementIgnore(String msg, String title = null, volume = null, restoreVolume = null) {

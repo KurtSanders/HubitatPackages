@@ -118,6 +118,9 @@ void createChildSpeaker(String label, String entityId, Map meta = [:]) {
 
     if (child) {
         child.updateDataValue("notifyEntityId", cleanEid)
+        if (meta?.announce_entity_id) {
+            child.updateDataValue("announceEntityId", meta.announce_entity_id.toString())
+        }
         if (meta?.media_player_entity_id) {
             child.updateDataValue("mediaPlayerEntityId", meta.media_player_entity_id.toString())
         }
@@ -154,6 +157,7 @@ void syncFromHubFile(String fileName = null) {
                 String dni = buildDni(eid)
                 def existing = getChildDevice(dni)
                 if (existing) {
+                    if (item?.announce_entity_id) existing.updateDataValue("announceEntityId", item.announce_entity_id.toString())
                     if (item?.media_player_entity_id) existing.updateDataValue("mediaPlayerEntityId", item.media_player_entity_id.toString())
                     if (item?.dnd_switch_entity_id) existing.updateDataValue("dndSwitchEntityId", item.dnd_switch_entity_id.toString())
                     skipped++
@@ -166,6 +170,7 @@ void syncFromHubFile(String fileName = null) {
                         .replaceAll(/^HA Alexa\s*-\s*/, "")
                         .trim()
                     createChildSpeaker("HA Alexa - ${cleanLabel ?: eid}", eid, [
+                        announce_entity_id    : item?.announce_entity_id,
                         media_player_entity_id: item?.media_player_entity_id,
                         dnd_switch_entity_id  : item?.dnd_switch_entity_id
                     ])

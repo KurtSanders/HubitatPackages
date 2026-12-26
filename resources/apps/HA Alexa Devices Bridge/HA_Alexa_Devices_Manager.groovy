@@ -990,16 +990,21 @@ void exportSpeakersFromHA() {
 {% else %}
   {% set media_players = ents | select('match', '^media_player\\.') | list %}
   {% set dnd_switches = ents | select('match', '^switch\\..*_do_not_disturb$') | list %}
+  {% set announce_notifiers = ents | select('match', '^notify\\..*_announce$') | list %}
   {% set ns = namespace(items=[]) %}
   {% for eid in ents %}
     {% if eid.startswith('notify.') and (eid.endswith('_speak') or eid == 'notify.everywhere_announce') %}
       {% set base_name = eid | regex_replace('^notify\\.', '') | regex_replace('_(speak|announce)$', '') %}
       {% set mp_match = media_players | select('search', base_name) | first | default('') %}
       {% set dnd_match = dnd_switches | select('search', base_name) | first | default('') %}
+      {% set ann_match = eid if eid.endswith('_announce') else (announce_notifiers | select('equalto', 'notify.' ~ base_name ~ '_announce') | first | default('')) %}
       {% set entry = {
         'name': state_attr(eid, 'friendly_name') or eid,
         'entity_id': eid
       } %}
+      {% if ann_match %}
+        {% set entry = entry | combine({'announce_entity_id': ann_match}) %}
+      {% endif %}
       {% if mp_match %}
         {% set entry = entry | combine({'media_player_entity_id': mp_match}) %}
       {% endif %}
@@ -1082,6 +1087,7 @@ void handleTemplateExportResponse(resp, data) {
             String cleanName = cleanSpeakerLabel(item?.name?.toString()) ?: eid
             speakerMap[eid] = cleanName
             speakerMeta[eid] = [
+                announce_entity_id    : item?.announce_entity_id?.toString()?.trim() ?: "",
                 media_player_entity_id: item?.media_player_entity_id?.toString()?.trim() ?: "",
                 dnd_switch_entity_id  : item?.dnd_switch_entity_id?.toString()?.trim() ?: ""
             ]
@@ -1147,6 +1153,7 @@ void applySelectedSpeakers() {
             created++
         } else if (metaMap[eid]) {
             Map m = metaMap[eid]
+            if (m.announce_entity_id) existing.updateDataValue("announceEntityId", m.announce_entity_id)
             if (m.media_player_entity_id) existing.updateDataValue("mediaPlayerEntityId", m.media_player_entity_id)
             if (m.dnd_switch_entity_id) existing.updateDataValue("dndSwitchEntityId", m.dnd_switch_entity_id)
         }

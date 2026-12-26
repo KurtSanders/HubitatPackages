@@ -20,7 +20,7 @@
       "name": "HA Alexa Devices Bridge",
       "category": "Integrations",
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/packageManifest.json",
-      "description": "Local-first, cookie-free Alexa TTS, announcements, voice commands, info skills, volume control, and physical Do Not Disturb sync for Hubitat Elevation via Home Assistant's native alexa_devices integration. Automatically verifies HA and installs/updates its 6-mode bridge script [v1.0.0] with zero manual YAML required.",
+      "description": "Local-first, cookie-free Alexa TTS, announcements, voice commands, info skills, sounds, sequence commands, volume control, and physical Do Not Disturb sync for Hubitat Elevation via Home Assistant's native alexa_devices integration. Automatically verifies HA and installs/updates its 7-mode bridge script [v1.1.0] with zero manual YAML required.",
       "tags": [
         "Integrations",
         "Notifications",

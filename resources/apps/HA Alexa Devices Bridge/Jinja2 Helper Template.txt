@@ -1,6 +1,7 @@
 {% set all_entities = integration_entities('alexa_devices') | sort %}
 {% set media_players = all_entities | select('match', '^media_player\.') | list %}
 {% set dnd_switches = all_entities | select('match', '^switch\..*_do_not_disturb$') | list %}
+{% set announce_notifiers = all_entities | select('match', '^notify\..*_announce$') | list %}
 {% set ns = namespace(items=[]) %}
 
 {% for eid in all_entities %}
@@ -8,10 +9,14 @@
     {% set base = eid | regex_replace('^notify\.', '') | regex_replace('_(speak|announce)$', '') %}
     {% set mp_match = media_players | select('search', base) | first | default('') %}
     {% set dnd_match = dnd_switches | select('search', base) | first | default('') %}
+    {% set ann_match = eid if eid.endswith('_announce') else (announce_notifiers | select('equalto', 'notify.' ~ base ~ '_announce') | first | default('')) %}
     {% set entry = {
       'name': state_attr(eid, 'friendly_name') or eid,
       'entity_id': eid
     } %}
+    {% if ann_match %}
+      {% set entry = entry | combine({'announce_entity_id': ann_match}) %}
+    {% endif %}
     {% if mp_match %}
       {% set entry = entry | combine({'media_player_entity_id': mp_match}) %}
     {% endif %}
