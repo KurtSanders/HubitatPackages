@@ -1,5 +1,5 @@
 alias: Hubitat Alexa Bridge
-description: Unified dispatcher for Hubitat HA Alexa Devices Bridge [v1.1.0]
+description: Unified dispatcher for Hubitat HA Alexa Devices Bridge [v1.2.0]
 fields:
   mode:
     description: "speak | announce | info_skill | text_command | set_volume | set_dnd | send_sound"
@@ -61,12 +61,18 @@ sequence:
         sequence:
           - variables:
               dev_id: "{{ device_id(entity_id) }}"
-              players: "{{ device_entities(dev_id) | select('match', '^media_player\\.') | list }}"
+              is_group: "{{ entity_id == 'notify.everywhere_announce' }}"
+              players: >-
+                {% if is_group %}
+                  {{ integration_entities('alexa_devices') | select('match', '^media_player\\.') | list }}
+                {% else %}
+                  {{ device_entities(dev_id) | select('match', '^media_player\\.') | list }}
+                {% endif %}
           - condition: template
             value_template: "{{ (players | length) > 0 }}"
           - action: media_player.volume_set
             target:
-              entity_id: "{{ players | first }}"
+              entity_id: "{{ players if is_group else (players | first) }}"
             data:
               volume_level: "{{ (volume | float / 100) | round(2) }}"
       - conditions: "{{ mode == 'set_dnd' }}"

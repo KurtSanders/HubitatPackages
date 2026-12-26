@@ -13,7 +13,7 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.transform.Field
 
-@Field static final String REQUIRED_SCRIPT_VERSION = "1.1.0"
+@Field static final String REQUIRED_SCRIPT_VERSION = "1.2.0"
 @Field static final List<String> REQUIRED_SCRIPT_FIELDS = [
     "mode", "entity_id", "message", "title", "info_skill", "text_command", "volume", "dnd_enabled", "sound"
 ]
@@ -696,8 +696,9 @@ void installOrUpdateHaScript() {
                         sequence  : [
                             [
                                 variables: [
-                                    dev_id : "{{ device_id(entity_id) }}",
-                                    players: "{{ device_entities(dev_id) | select('match', '^media_player\\.') | list }}"
+                                    dev_id  : "{{ device_id(entity_id) }}",
+                                    is_group: "{{ entity_id == 'notify.everywhere_announce' }}",
+                                    players : "{% if is_group %}{{ integration_entities('alexa_devices') | select('match', '^media_player\\.') | list }}{% else %}{{ device_entities(dev_id) | select('match', '^media_player\\.') | list }}{% endif %}"
                                 ]
                             ],
                             [
@@ -706,7 +707,7 @@ void installOrUpdateHaScript() {
                             ],
                             [
                                 action: "media_player.volume_set",
-                                target: [entity_id: "{{ players | first }}"],
+                                target: [entity_id: "{{ players if is_group else (players | first) }}"],
                                 data  : [volume_level: "{{ (volume | float / 100) | round(2) }}"]
                             ]
                         ]

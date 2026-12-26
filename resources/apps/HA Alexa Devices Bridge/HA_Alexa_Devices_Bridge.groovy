@@ -235,6 +235,16 @@ void childSetVolume(String entityId, Integer level) {
         entity_id: entityId,
         volume   : clamped
     ], "set_volume:${clamped}")
+
+    // Keep sibling Hubitat child volume attributes in sync when adjusting the Everywhere group
+    if (entityId == "notify.everywhere_announce") {
+        String muteVal = (clamped == 0) ? "muted" : "unmuted"
+        getChildDevices()?.each { child ->
+            if (child.currentValue("level") != clamped) child.sendEvent(name: "level", value: clamped)
+            if (child.currentValue("volume") != clamped) child.sendEvent(name: "volume", value: clamped)
+            if (child.currentValue("mute") != muteVal) child.sendEvent(name: "mute", value: muteVal)
+        }
+    }
 }
 
 void childSetDnd(String entityId, Boolean enabled) {

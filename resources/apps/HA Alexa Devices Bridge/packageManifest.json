@@ -1,12 +1,12 @@
 {
   "packageName": "HA Alexa Devices Bridge",
   "author": "Kurt Sanders",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "minimumHEVersion": "2.3.0",
   "dateReleased": "2026-12-26",
   "documentationLink": "https://github.com/KurtSanders/HubitatPackages/blob/master/resources/apps/HA%20Alexa%20Devices%20Bridge/README.md",
   "licenseFile": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/LICENSE",
-  "releaseNotes": "v1.1.1: Fixed individual-speaker playAnnouncement() to target notify.*_announce (with fallback swap from _speak) so the Alexa notification chime plays on single Echo devices, and added exact entry-point debug logging (including volume/restoreVolume) for wrapper commands such as playTextAndResume, playTextAndRestore, setVolumeSpeakAndRestore, setVolumeAndSpeak, and deviceNotification.",
+  "releaseNotes": "v1.2.0: Added group-wide set_volume support on the Everywhere group (notify.everywhere_announce) in script.hubitat_alexa_bridge [v1.2.0] and synced sibling child level/volume/mute attributes in the parent bridge driver. Existing HA scripts auto-update when opening the Manager app or clicking Test HA Connection.",
   "apps": [
     {
       "id": "b7c4d912-3e58-4a1f-9c2d-7e8f1a2b3c4d",
@@ -15,7 +15,7 @@
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Manager.groovy",
       "required": true,
       "primary": true,
-      "version": "1.1.1"
+      "version": "1.2.0"
     }
   ],
   "drivers": [
@@ -25,7 +25,7 @@
       "namespace": "kurtsanders",
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Bridge.groovy",
       "required": true,
-      "version": "1.1.1"
+      "version": "1.2.0"
     },
     {
       "id": "d9e6f134-5a70-4c3b-9e4f-0a1b3c4d5e6f",
@@ -33,7 +33,7 @@
       "namespace": "kurtsanders",
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Child.groovy",
       "required": true,
-      "version": "1.1.1"
+      "version": "1.2.0"
     }
   ]
 }
