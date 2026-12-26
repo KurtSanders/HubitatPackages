@@ -58,18 +58,25 @@ def setupPage() {
             input "jsonFileName", "text", title: "JSON Filename (optional)", defaultValue: "ha_alexa_speakers.json", required: false, submitOnChange: true
             input "testConnBtn", "button", title: "Test HA Connection"
             if (state.lastConnStatus) {
-                String connLower = state.lastConnStatus.toString().toLowerCase()
+                String connText = state.lastConnStatus.toString()
+                def connVerMatch = (connText =~ /\[v([0-9]+\.[0-9]+(?:\.[0-9]+)?)\]/)
+                boolean connStale = connVerMatch.find() && !connText.contains("[v${REQUIRED_SCRIPT_VERSION}]")
+                if (connStale) {
+                    String oldVer = "v${connVerMatch.group(1)}"
+                    connText = "Previous check verified ${oldVer}, but this app requires v${REQUIRED_SCRIPT_VERSION}. Click <b>Test HA Connection</b> to re-verify and auto-update."
+                }
+                String connLower = connText.toLowerCase()
                 boolean isErr = connLower.contains("failed") || connLower.contains("error") || connLower.contains("missing home")
-                boolean isWarn = connLower.contains("warning") || connLower.contains("401") || connLower.contains("not found") || connLower.contains("outdated")
+                boolean isWarn = connStale || connLower.contains("warning") || connLower.contains("401") || connLower.contains("not found") || connLower.contains("outdated")
                 String badgeLabel = isErr ? "Connection Failed"
                     : (connLower.contains("not found") ? "Script Missing"
-                    : (connLower.contains("outdated") ? "Script Outdated"
+                    : ((connStale || connLower.contains("outdated")) ? "Script Outdated"
                     : (isWarn ? "Check Token" : "Connection OK")))
                 paragraph statusBanner(
                     isErr ? "#fef2f2" : (isWarn ? "#fffbeb" : "#ecfdf5"),
                     isErr ? "#dc2626" : (isWarn ? "#d97706" : "#059669"),
                     badgeLabel,
-                    "${state.lastConnStatus}"
+                    "${connText}"
                 )
             }
             if (state.lastAlexaCheckStatus) {
@@ -94,13 +101,20 @@ def setupPage() {
                       "<code style='background:#fef3c7;padding:1px 5px;border-radius:4px;'>${effectiveScriptEntity()}</code> in Home Assistant.</div>"
             input "installScriptBtn", "button", title: "Install / Update HA Script (v${REQUIRED_SCRIPT_VERSION})"
             if (state.lastScriptInstallStatus) {
-                String instLower = state.lastScriptInstallStatus.toString().toLowerCase()
+                String instText = state.lastScriptInstallStatus.toString()
+                def instVerMatch = (instText =~ /\[v([0-9]+\.[0-9]+(?:\.[0-9]+)?)\]/)
+                boolean instStale = instVerMatch.find() && !instText.contains("[v${REQUIRED_SCRIPT_VERSION}]")
+                if (instStale) {
+                    String oldVer = "v${instVerMatch.group(1)}"
+                    instText = "Last installed version was ${oldVer}; v${REQUIRED_SCRIPT_VERSION} is now required. Click <b>Install / Update HA Script (v${REQUIRED_SCRIPT_VERSION})</b> above."
+                }
+                String instLower = instText.toLowerCase()
                 boolean instErr = instLower.contains("failed") || instLower.contains("missing")
                 paragraph statusBanner(
-                    instErr ? "#fef2f2" : "#ecfdf5",
-                    instErr ? "#dc2626" : "#059669",
-                    instErr ? "Update Failed" : "Script Updated",
-                    "${state.lastScriptInstallStatus}"
+                    instErr ? "#fef2f2" : (instStale ? "#fffbeb" : "#ecfdf5"),
+                    instErr ? "#dc2626" : (instStale ? "#d97706" : "#059669"),
+                    instErr ? "Update Failed" : (instStale ? "Script Outdated" : "Script Updated"),
+                    "${instText}"
                 )
             }
         }
