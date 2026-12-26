@@ -21,6 +21,7 @@
 * 🌿 **[Ecovacs GOAT A3000 Mower (Home Assistant WebSocket)](https://github.com/KurtSanders/Hubitat-Ecovacs-GOAT-Mower#readme)** — Standalone driver via Home Assistant's local WebSocket API with auto-discovery, real-time state push, and per-zone mowing.
 * 🧂 **[EZsalt Tank Monitoring & Integration](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/EZSalt#readme)** — Custom device driver for monitoring EZsalt water softener tank levels.
 * 🎭 **[Fun Api Responses](https://github.com/KurtSanders/Hubitat-Fun-Api-Responses#readme)** — Generates random idioms, jokes, trivia, poems, quotes, and riddles formatted for Hubitat TTS announcements.
+* 🔊 **[HA Alexa Devices Bridge](resources/apps/HA%20Alexa%20Devices%20Bridge/README.md)** — Local-first, cookie-free Alexa TTS, announcements, voice commands, info skills, sounds, volume control, and physical Do Not Disturb sync via Home Assistant's native `alexa_devices` integration, with an auto-installed and structurally verified 7-mode bridge script `[v1.1.0]`.
 * 📬 **[Mailbox Watcher & Notifier](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Malbox-Watcher-Notifier#readme)** — Tracks mailbox contact sensors with a child status device and sends Push, TTS, and audio alerts plus uncollected mail reminders.
 
 ### 🚀 Installation
