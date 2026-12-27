@@ -1,6 +1,6 @@
 # 🔊 HA Alexa Devices Bridge for Hubitat Elevation
 
-`🟢 Platform: Hubitat Elevation` · `🔵 Backend: Home Assistant alexa_devices` · `🟣 Script: script.hubitat_alexa_bridge [v1.2.0]` · `📦 Package: v1.3.0` · `⚪ License: Apache 2.0`
+`🟢 Platform: Hubitat Elevation` · `🔵 Backend: Home Assistant alexa_devices` · `🟣 Script: script.hubitat_alexa_bridge [v1.2.0]` · `📦 Package: v1.4.0` · `⚪ License: Apache 2.0`
 
 > **Local-first, cookie-free Alexa TTS, announcements, voice commands, info skills, sounds, sequence commands, volume control, two-way state sync, and physical Do Not Disturb sync for Hubitat Elevation** — powered by Home Assistant's native `alexa_devices` integration. No Echo Speaks server, no Raspberry Pi cookie renewals, and zero external TTS dependencies.
 
@@ -9,7 +9,7 @@
 ## ✨ Highlights
 
 - 🟢 **Zero Echo Speaks / Cookie Churn** — Replaces legacy Echo Speaks servers with Home Assistant's native `alexa_devices` integration.
-- ⚡ **Zero-Manual-YAML Onboarding & Structural Verification** — The two-page **HA Alexa Devices Manager** verifies HA connectivity, confirms `alexa_devices` is installed with at least one Echo speaker, live-checks `script.hubitat_alexa_bridge [v1.2.0]` on launch (all 7 modes & 9 fields), auto-installs/updates synchronously when missing or outdated, and blocks **Next** with a red warning banner on version/structure mismatch.
+- ⚡ **Zero-Manual-YAML Onboarding & Structural Verification** — The two-page **HA Alexa Devices Manager** verifies HA connectivity, confirms `alexa_devices` is installed with at least one Echo speaker, and live-checks `script.hubitat_alexa_bridge [v1.2.0]` on launch (all 7 modes & 9 fields), auto-installs/updates synchronously when missing or outdated, and blocks **Next** with a red warning banner on version/structure mismatch.
 - 🔄 **Two-Way WebSocket & REST State Sync** — The parent bridge maintains a single shared Home Assistant WebSocket (`subscribe_entities`) connection with automatic reconnect backoff and optional REST `/api/states` fallback polling, pushing live `volume`, `level`, `mute`, `status`, `doNotDisturb`, and `onlineStatus` changes back to child Echo devices.
 - 🔵 **Two-Page Manager App** — Styled Hubitat setup UI with split host/port fields, **Test HA Connection** pre-checks, opt-in auto-install/update (default **ON**) plus manual **Install / Update HA Script (v1.2.0)** button, optional Hubitat login-security cleanup toggle, one-click `/api/template` export, and child speaker selection synced on **Done**.
 - 🟣 **Single Unified HA Script** — Routes **7 modes** (`speak`, `announce`, `info_skill`, `text_command`, `set_volume`, `set_dnd`, `send_sound`) through one Home Assistant script (`script.hubitat_alexa_bridge [v1.2.0]`).
@@ -75,7 +75,7 @@ flowchart LR
 | **`HA_Alexa_Devices_Bridge.groovy`** | Hubitat **Parent Driver** | Stores HA credentials, syncs child speakers (incl. `announceEntityId`), maintains shared HA WebSocket (`subscribe_entities`) & REST `/api/states` fallback sync, calls `script.hubitat_alexa_bridge`, routes `childSendSound`, syncs group volume & DND state |
 | **`HA_Alexa_Devices_Child.groovy`** | Hubitat **Child Driver** | Echo Speaks-compatible commands, capabilities, info skills, voice commands, `playSoundByName()`, `executeSequenceCommand()`, `notify.*_announce` routing, `syncStateFromHA()`, exact command debug logging, physical DND sync |
 | **`Hubitat Alexa Bridge.script`** | Home Assistant **Script** | Reference YAML for the unified 7-mode dispatcher (`[v1.2.0]`) — auto-installed by the Manager app |
-| **`packageManifest.json`** | **HPM** Manifest | Hubitat Package Manager metadata (`v1.3.0`) for the 1 app + 2 drivers suite |
+| **`packageManifest.json`** | **HPM** Manifest | Hubitat Package Manager metadata (`v1.4.0`) for the 1 app + 2 drivers suite |
 | **`Jinja2 Helper Template.txt`** | HA **Template** | Optional manual export template matching the app's built-in discovery query (includes `announce_entity_id`) |
 
 *(Note: `ha_alexa_speakers.json` is generated automatically in Hubitat File Manager at runtime and isn't committed to this repository.)*
@@ -149,6 +149,7 @@ If you prefer not to use HPM or automatic script installation, you can still ins
 
 ## 📝 Release History
 
+- **v1.4.0 (2026-12-27):** Added zero-YAML **Last-Called Speaker** tracking using Home Assistant's native `alexa_devices` `event.*` entities on the existing shared WebSocket (`lastCalledDevice`, `lastCalledEntityId`, `lastCalledTimestamp`, `lastVoiceCommand`, `lastVoiceReply`, and `lastVoicePerson` attributes on the parent bridge) plus `speakLastCalled` and `announceLastCalled` commands on both the parent bridge and child drivers. HA script stays at `[v1.2.0]` (no script update required).
 - **v1.3.0 (2026-12-27):** Added two-way Home Assistant WebSocket state sync (`subscribe_entities`) with automatic reconnect backoff and optional REST `/api/states` fallback polling in `HA_Alexa_Devices_Bridge.groovy` (`wsStatus` attribute, `reconnectWebSocket` and `syncStatesNow` commands, `enableWebSocketSync` and `pollInterval` preferences), plus `syncStateFromHA()` on `HA_Alexa_Devices_Child.groovy` to sync `volume`, `level`, `mute`, `status`, `doNotDisturb`, and `onlineStatus` only when changed. HA script stays at `[v1.2.0]` (no script update required).
 - **v1.2.1 (2026-12-26):** Updated speaker discovery and export (`HA_Alexa_Devices_Manager.groovy` & `Jinja2 Helper Template.txt`) to include custom Alexa speaker groups/zones (any standalone `notify.*_announce` entity without a matching `*_speak` sibling) for announcements, while skipping fuzzy `media_player`/`do_not_disturb` matching on standalone groups. Group-wide `set_volume` and `set_dnd` remain scoped to `notify.everywhere_announce`. HA script stays at `[v1.2.0]` (no script update required).
 - **v1.2.0 (2026-12-26):** Updated `set_volume` in `script.hubitat_alexa_bridge [v1.2.0]` to fan out to all `media_player.*` entities exposed by `alexa_devices` when called on the **Everywhere** group (`notify.everywhere_announce`), matching `set_dnd`, and updated `HA_Alexa_Devices_Bridge.groovy` to sync sibling child `level`, `volume`, and `mute` attributes.

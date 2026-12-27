@@ -1,6 +1,7 @@
 {% set all_entities = integration_entities('alexa_devices') | sort %}
 {% set media_players = all_entities | select('match', '^media_player\.') | list %}
 {% set dnd_switches = all_entities | select('match', '^switch\..*_do_not_disturb$') | list %}
+{% set event_entities = all_entities | select('match', '^event\.') | list %}
 {% set speak_notifiers = all_entities | select('match', '^notify\..*_speak$') | list %}
 {% set announce_notifiers = all_entities | select('match', '^notify\..*_announce$') | list %}
 {% set ns = namespace(items=[]) %}
@@ -11,6 +12,7 @@
   {% if eid.startswith('notify.') and (eid.endswith('_speak') or is_standalone_group) %}
     {% set mp_match = '' if is_standalone_group else (media_players | select('search', base) | first | default('')) %}
     {% set dnd_match = '' if is_standalone_group else (dnd_switches | select('search', base) | first | default('')) %}
+    {% set evt_match = '' if is_standalone_group else (event_entities | select('search', base) | first | default('')) %}
     {% set ann_match = eid if eid.endswith('_announce') else (announce_notifiers | select('equalto', 'notify.' ~ base ~ '_announce') | first | default('')) %}
     {% set entry = {
       'name': state_attr(eid, 'friendly_name') or eid,
@@ -24,6 +26,9 @@
     {% endif %}
     {% if dnd_match %}
       {% set entry = entry | combine({'dnd_switch_entity_id': dnd_match}) %}
+    {% endif %}
+    {% if evt_match %}
+      {% set entry = entry | combine({'event_entity_id': evt_match}) %}
     {% endif %}
     {% set ns.items = ns.items + [entry] %}
   {% endif %}

@@ -1,12 +1,12 @@
 {
   "packageName": "HA Alexa Devices Bridge",
   "author": "Kurt Sanders",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "minimumHEVersion": "2.3.0",
   "dateReleased": "2026-12-27",
   "documentationLink": "https://github.com/KurtSanders/HubitatPackages/blob/master/resources/apps/HA%20Alexa%20Devices%20Bridge/README.md",
   "licenseFile": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/LICENSE",
-  "releaseNotes": "v1.3.0: Added two-way Home Assistant WebSocket state sync (subscribe_entities) with optional REST /api/states fallback polling in the parent bridge driver. Syncs volume, level, mute, status, doNotDisturb, and onlineStatus in real time across child Echo devices. HA script stays at [v1.2.0] (no script update required).",
+  "releaseNotes": "v1.4.0: Added zero-YAML Last-Called Speaker tracking via Home Assistant's native alexa_devices event.* entities on the shared WebSocket. Exposes lastCalledDevice, lastCalledEntityId, lastCalledTimestamp, lastVoiceCommand, lastVoiceReply, and lastVoicePerson attributes plus speakLastCalled and announceLastCalled commands on both the parent bridge and child drivers. HA script stays at [v1.2.0] (no script update required).",
   "apps": [
     {
       "id": "b7c4d912-3e58-4a1f-9c2d-7e8f1a2b3c4d",
@@ -15,7 +15,7 @@
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Manager.groovy",
       "required": true,
       "primary": true,
-      "version": "1.3.0"
+      "version": "1.4.0"
     }
   ],
   "drivers": [
@@ -25,7 +25,7 @@
       "namespace": "kurtsanders",
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Bridge.groovy",
       "required": true,
-      "version": "1.3.0"
+      "version": "1.4.0"
     },
     {
       "id": "d9e6f134-5a70-4c3b-9e4f-0a1b3c4d5e6f",
@@ -33,7 +33,7 @@
       "namespace": "kurtsanders",
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Child.groovy",
       "required": true,
-      "version": "1.3.0"
+      "version": "1.4.0"
     }
   ]
 }

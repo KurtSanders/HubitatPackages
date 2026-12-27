@@ -999,6 +999,7 @@ void exportSpeakersFromHA() {
 {% else %}
   {% set media_players = ents | select('match', '^media_player\\.') | list %}
   {% set dnd_switches = ents | select('match', '^switch\\..*_do_not_disturb$') | list %}
+  {% set event_entities = ents | select('match', '^event\\.') | list %}
   {% set speak_notifiers = ents | select('match', '^notify\\..*_speak$') | list %}
   {% set announce_notifiers = ents | select('match', '^notify\\..*_announce$') | list %}
   {% set ns = namespace(items=[]) %}
@@ -1008,6 +1009,7 @@ void exportSpeakersFromHA() {
     {% if eid.startswith('notify.') and (eid.endswith('_speak') or is_standalone_group) %}
       {% set mp_match = '' if is_standalone_group else (media_players | select('search', base_name) | first | default('')) %}
       {% set dnd_match = '' if is_standalone_group else (dnd_switches | select('search', base_name) | first | default('')) %}
+      {% set evt_match = '' if is_standalone_group else (event_entities | select('search', base_name) | first | default('')) %}
       {% set ann_match = eid if eid.endswith('_announce') else (announce_notifiers | select('equalto', 'notify.' ~ base_name ~ '_announce') | first | default('')) %}
       {% set entry = {
         'name': state_attr(eid, 'friendly_name') or eid,
@@ -1021,6 +1023,9 @@ void exportSpeakersFromHA() {
       {% endif %}
       {% if dnd_match %}
         {% set entry = entry | combine({'dnd_switch_entity_id': dnd_match}) %}
+      {% endif %}
+      {% if evt_match %}
+        {% set entry = entry | combine({'event_entity_id': evt_match}) %}
       {% endif %}
       {% set ns.items = ns.items + [entry] %}
     {% endif %}
@@ -1100,7 +1105,8 @@ void handleTemplateExportResponse(resp, data) {
             speakerMeta[eid] = [
                 announce_entity_id    : item?.announce_entity_id?.toString()?.trim() ?: "",
                 media_player_entity_id: item?.media_player_entity_id?.toString()?.trim() ?: "",
-                dnd_switch_entity_id  : item?.dnd_switch_entity_id?.toString()?.trim() ?: ""
+                dnd_switch_entity_id  : item?.dnd_switch_entity_id?.toString()?.trim() ?: "",
+                event_entity_id       : item?.event_entity_id?.toString()?.trim() ?: ""
             ]
         }
         state.availableSpeakers = speakerMap
@@ -1167,6 +1173,7 @@ void applySelectedSpeakers() {
             if (m.announce_entity_id) existing.updateDataValue("announceEntityId", m.announce_entity_id)
             if (m.media_player_entity_id) existing.updateDataValue("mediaPlayerEntityId", m.media_player_entity_id)
             if (m.dnd_switch_entity_id) existing.updateDataValue("dndSwitchEntityId", m.dnd_switch_entity_id)
+            if (m.event_entity_id) existing.updateDataValue("eventEntityId", m.event_entity_id)
         }
     }
 

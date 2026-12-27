@@ -22,9 +22,15 @@ metadata {
         capability "Refresh"
 
         attribute "childCount", "number"
+        attribute "lastCalledDevice", "string"
+        attribute "lastCalledEntityId", "string"
+        attribute "lastCalledTimestamp", "string"
         attribute "lastError", "string"
         attribute "lastStatus", "string"
         attribute "lastSync", "string"
+        attribute "lastVoiceCommand", "string"
+        attribute "lastVoicePerson", "string"
+        attribute "lastVoiceReply", "string"
         attribute "wsStatus", "string"
 
         command "syncFromHubFile", [[name: "JSON Filename", type: "STRING", description: "Defaults to ha_alexa_speakers.json"]]
@@ -34,6 +40,8 @@ metadata {
         ]
         command "reconnectWebSocket"
         command "syncStatesNow"
+        command "speakLastCalled", [[name: "Message to Speak*", type: "STRING"], [name: "Set Volume", type: "NUMBER"]]
+        command "announceLastCalled", [[name: "Message to Announce*", type: "STRING"], [name: "Announcement Title", type: "STRING"]]
     }
 
     preferences {
@@ -151,6 +159,7 @@ private Map<String, List> buildEntityToChildMap() {
     getChildDevices()?.each { child ->
         String mpId = child.getDataValue("mediaPlayerEntityId")?.toString()?.trim()
         String dndId = child.getDataValue("dndSwitchEntityId")?.toString()?.trim()
+        String evtId = child.getDataValue("eventEntityId")?.toString()?.trim()
         if (mpId) {
             if (!mapping[mpId]) mapping[mpId] = []
             mapping[mpId] << [child: child, type: "media_player"]
@@ -158,6 +167,10 @@ private Map<String, List> buildEntityToChildMap() {
         if (dndId) {
             if (!mapping[dndId]) mapping[dndId] = []
             mapping[dndId] << [child: child, type: "dnd"]
+        }
+        if (evtId) {
+            if (!mapping[evtId]) mapping[evtId] = []
+            mapping[evtId] << [child: child, type: "event"]
         }
     }
     return mapping
@@ -391,6 +404,8 @@ private void applyEntityState(List targets, String entityId, String stateStr, Ma
             String st = stateStr.toLowerCase()
             if (st == "on") updates.doNotDisturb = "true"
             else if (st == "off") updates.doNotDisturb = "false"
+        } else if (kind == "event" && stateStr != null) {
+            handleLastCalledEvent(child, entityId, stateStr, attrs)
         }
 
         if (updates) {
@@ -398,6 +413,67 @@ private void applyEntityState(List targets, String entityId, String stateStr, Ma
             child.syncStateFromHA(updates)
         }
         updates = [:]
+    }
+}
+
+private void handleLastCalledEvent(def child, String eventEntityId, String tsStr, Map attrs) {
+    if (!tsStr || tsStr.toLowerCase() in ["unknown", "unavailable", "none"]) return
+    if (!(tsStr ==~ /^\d{4}-\d{2}-\d{2}T.*/)) return
+
+    String prevTs = state.lastCalledTs?.toString() ?: ""
+    if (prevTs && tsStr < prevTs) return
+
+    String speakEid = child.getDataValue("notifyEntityId")?.toString()?.trim()
+    if (!speakEid) return
+
+    boolean isNewer = (tsStr > prevTs)
+    if (isNewer || device.currentValue("lastCalledEntityId") != speakEid) {
+        state.lastCalledTs = tsStr
+        sendEvent(name: "lastCalledDevice", value: child.displayName)
+        sendEvent(name: "lastCalledEntityId", value: speakEid)
+        sendEvent(name: "lastCalledTimestamp", value: tsStr)
+        if (attrs?.voice_command != null) sendEvent(name: "lastVoiceCommand", value: attrs.voice_command.toString())
+        if (attrs?.voice_reply != null) sendEvent(name: "lastVoiceReply", value: attrs.voice_reply.toString())
+        if (attrs?.person_first_name != null) sendEvent(name: "lastVoicePerson", value: attrs.person_first_name.toString())
+        if (settings?.logEnable) {
+            log.debug "${device.displayName}: Last-Called updated via ${eventEntityId} -> ${child.displayName} (${speakEid}) @ ${tsStr}"
+        }
+    }
+}
+
+void speakLastCalled(String msg, volume = null) {
+    if (!msg) return
+    String targetEid = device.currentValue("lastCalledEntityId")?.toString()?.trim()
+    if (!targetEid) {
+        log.warn "${device.displayName}: speakLastCalled called, but no last-called speaker has been recorded yet"
+        return
+    }
+    def child = getChildDevice(buildDni(targetEid))
+    if (child) {
+        if (settings?.logEnable) log.debug "${device.displayName}: speakLastCalled('${msg}', volume=${volume}) -> ${child.displayName} (${targetEid})"
+        child.speak(msg, volume, null, false)
+    } else {
+        if (settings?.logEnable) log.debug "${device.displayName}: speakLastCalled('${msg}') -> ${targetEid}"
+        if (volume != null) childSetVolume(targetEid, (volume as BigDecimal).intValue())
+        childSpeak(targetEid, msg)
+    }
+}
+
+void announceLastCalled(String msg, String title = null) {
+    if (!msg) return
+    String targetEid = device.currentValue("lastCalledEntityId")?.toString()?.trim()
+    if (!targetEid) {
+        log.warn "${device.displayName}: announceLastCalled called, but no last-called speaker has been recorded yet"
+        return
+    }
+    def child = getChildDevice(buildDni(targetEid))
+    if (child) {
+        if (settings?.logEnable) log.debug "${device.displayName}: announceLastCalled('${msg}', title='${title}') -> ${child.displayName} (${targetEid})"
+        child.playAnnouncement(msg, title)
+    } else {
+        String annEid = targetEid.endsWith("_speak") ? targetEid.replaceFirst(/_speak$/, "_announce") : targetEid
+        if (settings?.logEnable) log.debug "${device.displayName}: announceLastCalled('${msg}') -> ${annEid}"
+        childAnnounce(annEid, msg, title, false)
     }
 }
 
@@ -434,6 +510,9 @@ void createChildSpeaker(String label, String entityId, Map meta = [:]) {
         if (meta?.dnd_switch_entity_id) {
             child.updateDataValue("dndSwitchEntityId", meta.dnd_switch_entity_id.toString())
         }
+        if (meta?.event_entity_id) {
+            child.updateDataValue("eventEntityId", meta.event_entity_id.toString())
+        }
     }
     updateChildCount()
 }
@@ -467,6 +546,7 @@ void syncFromHubFile(String fileName = null) {
                     if (item?.announce_entity_id) existing.updateDataValue("announceEntityId", item.announce_entity_id.toString())
                     if (item?.media_player_entity_id) existing.updateDataValue("mediaPlayerEntityId", item.media_player_entity_id.toString())
                     if (item?.dnd_switch_entity_id) existing.updateDataValue("dndSwitchEntityId", item.dnd_switch_entity_id.toString())
+                    if (item?.event_entity_id) existing.updateDataValue("eventEntityId", item.event_entity_id.toString())
                     skipped++
                 } else {
                     String rawName = (item?.name ?: eid).toString()
@@ -479,7 +559,8 @@ void syncFromHubFile(String fileName = null) {
                     createChildSpeaker("HA Alexa - ${cleanLabel ?: eid}", eid, [
                         announce_entity_id    : item?.announce_entity_id,
                         media_player_entity_id: item?.media_player_entity_id,
-                        dnd_switch_entity_id  : item?.dnd_switch_entity_id
+                        dnd_switch_entity_id  : item?.dnd_switch_entity_id,
+                        event_entity_id       : item?.event_entity_id
                     ])
                     created++
                 }

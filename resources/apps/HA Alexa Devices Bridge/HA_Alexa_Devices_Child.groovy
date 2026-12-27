@@ -112,6 +112,8 @@ metadata {
         command "voiceCmdAsText", [[name: "Voice Command as Text*", type: "STRING"]]
         command "playSoundByName", [[name: "Sound Name or ID*", type: "STRING", description: "e.g. doorbell or amzn_sfx_doorbell_chime_01"]]
         command "executeSequenceCommand", [[name: "Sequence Command*", type: "STRING", description: "e.g. sound::rooster, volume::50, speak::Hello"]]
+        command "speakLastCalled", [[name: "Message to Speak*", type: "STRING"], [name: "Set Volume", type: "NUMBER"]]
+        command "announceLastCalled", [[name: "Message to Announce*", type: "STRING"], [name: "Announcement Title", type: "STRING"]]
     }
 
     preferences {
@@ -333,6 +335,26 @@ void sendTestAnnouncement() {
 
 void sendTestAnnouncementAll() {
     playAnnouncementAll("Bridge announcement test across all speakers", "Hubitat")
+}
+
+void speakLastCalled(String msg, volume = null) {
+    if (!msg) return
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: speakLastCalled('${msg}', volume=${volume}) -> delegating to parent bridge"
+        parent.speakLastCalled(msg, volume)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for speakLastCalled()"
+    }
+}
+
+void announceLastCalled(String msg, String title = null) {
+    if (!msg) return
+    if (parent) {
+        if (settings?.logEnable) log.debug "${device.displayName}: announceLastCalled('${msg}', title='${title}') -> delegating to parent bridge"
+        parent.announceLastCalled(msg, title)
+    } else {
+        log.warn "${device.displayName}: No parent bridge device found for announceLastCalled()"
+    }
 }
 
 // --- Voice Commands ---
