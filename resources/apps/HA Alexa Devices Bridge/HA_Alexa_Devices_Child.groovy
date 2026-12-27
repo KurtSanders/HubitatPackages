@@ -11,6 +11,8 @@
 
 import groovy.transform.Field
 
+@Field static final String DRIVER_VERSION = "1.5.1"
+
 @Field static final Map<String, String> VOICE_CMD_MAP = [
     playWeather         : "what is the weather",
     playTraffic         : "how is the traffic",
@@ -71,6 +73,7 @@ metadata {
         attribute "nextTimer", "string"
         attribute "onlineStatus", "string"
         attribute "status", "string"
+        attribute "version", "string"
         attribute "volume", "number"
 
         // Core & speech/announce parity commands
@@ -163,6 +166,7 @@ void updated() {
 
 void initialize() {
     if (settings?.logEnable) runIn(1800, "logsOff")
+    sendEvent(name: "version", value: DRIVER_VERSION)
     sendEvent(name: "lastUpdated", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
 }
 

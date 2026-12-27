@@ -1,6 +1,6 @@
 # 🔊 HA Alexa Devices Bridge for Hubitat Elevation
 
-`🟢 Platform: Hubitat Elevation` · `🔵 Backend: Home Assistant alexa_devices` · `🟣 Script: script.hubitat_alexa_bridge [v1.2.0]` · `📦 Package: v1.5.0` · `⚪ License: Apache 2.0`
+`🟢 Platform: Hubitat Elevation` · `🔵 Backend: Home Assistant alexa_devices` · `🟣 Script: script.hubitat_alexa_bridge [v1.2.0]` · `📦 Package: v1.5.1` · `⚪ License: Apache 2.0`
 
 > **Local-first, cookie-free Alexa TTS, announcements, voice commands, info skills, sounds, sequence commands, volume control, two-way state sync, and physical Do Not Disturb sync for Hubitat Elevation** — powered by Home Assistant's native `alexa_devices` integration. No Echo Speaks server, no Raspberry Pi cookie renewals, and zero external TTS dependencies.
 
@@ -75,7 +75,7 @@ flowchart LR
 | **`HA_Alexa_Devices_Bridge.groovy`** | Hubitat **Parent Driver** | Stores HA credentials, syncs child speakers (incl. `announceEntityId`), maintains shared HA WebSocket (`subscribe_entities`) & REST `/api/states` fallback sync, calls `script.hubitat_alexa_bridge`, routes `childSendSound`, syncs group volume & DND state |
 | **`HA_Alexa_Devices_Child.groovy`** | Hubitat **Child Driver** | Echo Speaks-compatible commands, capabilities, info skills, voice commands, `playSoundByName()`, `executeSequenceCommand()`, `notify.*_announce` routing, `syncStateFromHA()`, exact command debug logging, physical DND sync |
 | **`Hubitat Alexa Bridge.script`** | Home Assistant **Script** | Reference YAML for the unified 7-mode dispatcher (`[v1.2.0]`) — auto-installed by the Manager app |
-| **`packageManifest.json`** | **HPM** Manifest | Hubitat Package Manager metadata (`v1.5.0`) for the 1 app + 2 drivers suite |
+| **`packageManifest.json`** | **HPM** Manifest | Hubitat Package Manager metadata (`v1.5.1`) for the 1 app + 2 drivers suite |
 | **`Jinja2 Helper Template.txt`** | HA **Template** | Optional manual export template matching the app's built-in discovery query (includes `announce_entity_id`) |
 
 *(Note: `ha_alexa_speakers.json` is generated automatically in Hubitat File Manager at runtime and isn't committed to this repository.)*
@@ -97,8 +97,14 @@ flowchart LR
 **Valid `info_skill` values:** `weather`, `date`, `time`, `traffic`, `national_news`, `flash_briefing`, `fun_fact`, `tell_joke`.
 
 **`executeSequenceCommand()` & `playSoundByName()`:**
-- Accepts Echo Speaks-style sequence strings (including `,,`-delimited multi-step chains): `sound::<name_or_id>`, `speak::<text>`, `announcement::<text>` / `announce::<text>`, `volume::<0-100>`, `textcommand::<cmd>` / `voicecmdastext::<cmd>`, `dnd::<on|off>`, plus `weather`, `traffic`, `flashbriefing`, `funfact`, `goodnews`, `joke`, and `calendar*`.
-- Raw Amazon sound IDs (`amzn_sfx_*`) and unmapped names pass straight through to `alexa_devices.send_sound`. Friendly shorthand currently maps `doorbell` / `doorbell_chime` → `amzn_sfx_doorbell_chime_01`.
+- Accepts Echo Speaks-style sequence strings (using `,,`-delimited multi-step chains): `sound::<name_or_id>`, `speak::<text>`, `whisper::<text>`, `announcement::<text>` / `announce::<text>`, `volume::<0-100>`, `textcommand::<cmd>` / `voicecmdastext::<cmd>`, `dnd::<on|off>`, plus `weather`, `traffic`, `flashbriefing`, `funfact`, `goodnews`, `joke`, and `calendar*`.
+- `doorbell` / `doorbell_chime` (`amzn_sfx_doorbell_chime_01`) and raw `amzn_sfx_*` IDs route to `alexa_devices.send_sound`. `laser_battle` routes to SSML `<audio src="soundbank://soundlibrary/scifi/amzn_sfx_scifi_laser_gun_battle_01"/>` via `notify.send_message` *(note: `amzn_sfx_scifi_shields_up_01` is rejected by Amazon with a Simon Says error despite appearing in Home Assistant's docs and is not included)*.
+- In sequences, SSML `sound::` + `speak::`/`whisper::` steps are combined into a single SSML message; `send_sound` `sound::` steps wait 2 seconds before firing remaining steps.
+
+**SSML, Emotion & Quiet-Hours Notes:**
+- `whisperSpeak()` and `speakSsml()` (`<break>`, `<amazon:effect name="whispered">`, `<audio src="..."/>`) work via `notify.send_message`. Hubitat Live Logs strips XML tags when displaying log lines, so wrapped tags may appear as plain text in logs even though they are sent to HA.
+- `<amazon:emotion>` (`speakWithEmotion`) is transmitted properly, though Amazon's effect can be subtle on short phrases and may vary by Echo voice/locale.
+- Quiet-Hours settings are strictly **per-device** (setting Quiet-Hours on a group device like **Everywhere** does not override individual speakers, and vice versa). Set **Quiet-Hours behavior for speak()** to **Disabled** to turn it off — no need to clear your saved start/end times or modes.
 
 ---
 
@@ -149,6 +155,7 @@ If you prefer not to use HPM or automatic script installation, you can still ins
 
 ## 📝 Release History
 
+- **v1.5.1 (2026-12-27):** Live-tested & hardened release: displayed `v1.5.1` in the Manager app title badge and as a `version` attribute on both parent and child drivers; fixed the 60-second WebSocket reconnect loop caused by async `status: closing` events on intentional reconnect; routed `laser_battle` via SSML `<audio src="soundbank://soundlibrary/scifi/amzn_sfx_scifi_laser_gun_battle_01"/>` (`notify.send_message`) and removed `amzn_sfx_scifi_shields_up_01` (rejected by Amazon with a Simon Says error); combined/paced `sound::` + `speak::`/`whisper::` sequence steps (single SSML call for SSML sounds, 2-second delay after `send_sound`); replaced `timeOfDayIsBetween()` with driver-safe `toDateTime()` minute-of-day Quiet-Hours window matching (supports overnight ranges). HA script stays at `[v1.2.0]` (no script update required).
 - **v1.5.0 (2026-12-27):** Added SSML & Whisper helpers (`whisperSpeak`, `speakWithEmotion`, `speakSsml`, and `whisper::` sequence step), zero-YAML **Alarm, Timer & Reminder** attributes (`nextAlarm`, `nextTimer`, `nextReminder`) synced over the shared WebSocket, expanded `SOUND_MAP` (`laser_battle`, `shields_up` alongside `doorbell`), and opt-in **Quiet-Hours Guardrails** (`quietHoursAction`: `off` / `whisper` / `block`, `quietHoursStart`/`End`, and `quietModes`). HA script stays at `[v1.2.0]` (no script update required).
 - **v1.4.0 (2026-12-27):** Added zero-YAML **Last-Called Speaker** tracking using Home Assistant's native `alexa_devices` `event.*` entities on the existing shared WebSocket (`lastCalledDevice`, `lastCalledEntityId`, `lastCalledTimestamp`, `lastVoiceCommand`, `lastVoiceReply`, and `lastVoicePerson` attributes on the parent bridge) plus `speakLastCalled` and `announceLastCalled` commands on both the parent bridge and child drivers. HA script stays at `[v1.2.0]` (no script update required).
 - **v1.3.0 (2026-12-27):** Added two-way Home Assistant WebSocket state sync (`subscribe_entities`) with automatic reconnect backoff and optional REST `/api/states` fallback polling in `HA_Alexa_Devices_Bridge.groovy` (`wsStatus` attribute, `reconnectWebSocket` and `syncStatesNow` commands, `enableWebSocketSync` and `pollInterval` preferences), plus `syncStateFromHA()` on `HA_Alexa_Devices_Child.groovy` to sync `volume`, `level`, `mute`, `status`, `doNotDisturb`, and `onlineStatus` only when changed. HA script stays at `[v1.2.0]` (no script update required).

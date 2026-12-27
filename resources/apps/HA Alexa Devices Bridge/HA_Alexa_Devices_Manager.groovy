@@ -13,6 +13,7 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.transform.Field
 
+@Field static final String APP_VERSION = "1.5.1"
 @Field static final String REQUIRED_SCRIPT_VERSION = "1.2.0"
 @Field static final List<String> REQUIRED_SCRIPT_FIELDS = [
     "mode", "entity_id", "message", "title", "info_skill", "text_command", "volume", "dnd_enabled", "sound"
@@ -64,7 +65,7 @@ def setupPage() {
 
     dynamicPage(
         name: "setupPage",
-        title: badgeTitle("HA Alexa Devices Manager", "Connection Setup", scriptOk ? "#1e40af" : "#dc2626"),
+        title: badgeTitle("HA Alexa Devices Manager v${APP_VERSION}", "Connection Setup", scriptOk ? "#1e40af" : "#dc2626"),
         nextPage: (scriptOk ? "speakersPage" : null),
         install: false,
         uninstall: true
@@ -207,7 +208,7 @@ def speakersPage() {
 
     List<String> defaultSelection = (state.availableSpeakers != null) ? getEffectiveSelectedIds(options, existingIds) : existingIds
 
-    dynamicPage(name: "speakersPage", title: badgeTitle("HA Alexa Devices Manager", "Export & Select Speakers", "#0f766e"), install: true, uninstall: true) {
+    dynamicPage(name: "speakersPage", title: badgeTitle("HA Alexa Devices Manager v${APP_VERSION}", "Export & Select Speakers", "#0f766e"), install: true, uninstall: true) {
         section(sectionHeader("1. Export HA Alexa Speakers Entries to Hubitat", "#0f766e")) {
             if (!ready) {
                 paragraph statusBanner(

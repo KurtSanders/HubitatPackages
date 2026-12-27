@@ -11,6 +11,9 @@
 
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import groovy.transform.Field
+
+@Field static final String DRIVER_VERSION = "1.5.1"
 
 metadata {
     definition(
@@ -31,6 +34,7 @@ metadata {
         attribute "lastVoiceCommand", "string"
         attribute "lastVoicePerson", "string"
         attribute "lastVoiceReply", "string"
+        attribute "version", "string"
         attribute "wsStatus", "string"
 
         command "syncFromHubFile", [[name: "JSON Filename", type: "STRING", description: "Defaults to ha_alexa_speakers.json"]]
@@ -84,6 +88,7 @@ void initialize() {
     }
 
     updateChildCount()
+    sendEvent(name: "version", value: DRIVER_VERSION)
 
     Integer pollMin = (settings?.pollInterval ?: "0").toString().toInteger()
     if (pollMin == 5) runEvery5Minutes("pollStates")
