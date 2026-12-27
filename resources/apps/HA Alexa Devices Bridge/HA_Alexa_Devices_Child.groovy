@@ -33,13 +33,17 @@ import groovy.transform.Field
     playGoodNews  : "national_news"
 ]
 
-// Friendly shorthand -> verified Amazon Sound Library IDs from Home Assistant alexa_devices docs.
-// Raw amzn_sfx_* IDs and unmapped names are passed straight through to Home Assistant.
+// Friendly shorthand -> verified alexa_devices.send_sound IDs.
+// Raw amzn_sfx_* IDs and unmapped names are passed straight through to alexa_devices.send_sound.
 @Field static final Map<String, String> SOUND_MAP = [
     doorbell      : "amzn_sfx_doorbell_chime_01",
-    doorbell_chime: "amzn_sfx_doorbell_chime_01",
-    laser_battle  : "amzn_sfx_scifi_laser_gun_battle_01",
-    shields_up    : "amzn_sfx_scifi_shields_up_01"
+    doorbell_chime: "amzn_sfx_doorbell_chime_01"
+]
+
+// SSML soundbank URIs played via notify.send_message <audio src="..."/>.
+@Field static final Map<String, String> SSML_SOUND_MAP = [
+    laser_battle: "soundbank://soundlibrary/scifi/amzn_sfx_scifi_laser_gun_battle_01",
+    shields_up  : "soundbank://soundlibrary/scifi/amzn_sfx_scifi_shields_up_01"
 ]
 
 metadata {
@@ -451,7 +455,15 @@ void voiceCmdAsText(String cmd) {
 void playSoundByName(String soundName) {
     if (!soundName) return
     String raw = soundName.toString().trim()
-    String resolved = raw.startsWith("amzn_sfx_") ? raw : (SOUND_MAP[raw.toLowerCase()] ?: raw)
+    String key = raw.toLowerCase()
+    String ssmlUri = SSML_SOUND_MAP[key]
+    if (ssmlUri) {
+        String audioSsml = "<audio src=\"${ssmlUri}\"/>"
+        if (settings?.logEnable) log.debug "${device.displayName}: playSoundByName('${raw}' -> SSML ${ssmlUri}) -> ${speakerEntityId()}"
+        speak(audioSsml, null, null, false)
+        return
+    }
+    String resolved = raw.startsWith("amzn_sfx_") ? raw : (SOUND_MAP[key] ?: raw)
     if (parent) {
         if (settings?.logEnable) log.debug "${device.displayName}: playSoundByName('${raw}' -> '${resolved}') -> ${speakerEntityId()}"
         parent.childSendSound(speakerEntityId(), resolved)
@@ -463,16 +475,47 @@ void playSoundByName(String soundName) {
 void executeSequenceCommand(String sequence) {
     if (!sequence) return
     if (settings?.logEnable) log.debug "${device.displayName}: executeSequenceCommand('${sequence}')"
-    sequence.toString().split(',,').each { rawStep ->
-        String step = rawStep?.trim()
-        if (!step) return
+    List<String> steps = sequence.toString().split(',,').collect { it?.trim() }.findAll { it }
+    runSequenceSteps(steps)
+}
+
+void runDelayedSequenceSteps(Map data) {
+    List<String> remaining = (data?.steps instanceof List) ? (data.steps as List<String>) : []
+    if (remaining) runSequenceSteps(remaining)
+}
+
+private void runSequenceSteps(List<String> steps) {
+    for (int i = 0; i < steps.size(); i++) {
+        String step = steps[i]
         int sep = step.indexOf('::')
         String cmdType = (sep >= 0 ? step.substring(0, sep) : step).trim().toLowerCase()
         String cmdVal  = (sep >= 0 ? step.substring(sep + 2) : "").trim()
         switch (cmdType) {
             case "sound":
-                if (cmdVal) playSoundByName(cmdVal)
-                else log.warn "${device.displayName}: executeSequenceCommand 'sound::' missing sound name"
+                if (!cmdVal) {
+                    log.warn "${device.displayName}: executeSequenceCommand 'sound::' missing sound name"
+                    break
+                }
+                String ssmlUri = SSML_SOUND_MAP[cmdVal.toLowerCase()]
+                if (ssmlUri && (i + 1) < steps.size()) {
+                    String nextStep = steps[i + 1]
+                    int nSep = nextStep.indexOf('::')
+                    String nextType = (nSep >= 0 ? nextStep.substring(0, nSep) : nextStep).trim().toLowerCase()
+                    String nextVal  = (nSep >= 0 ? nextStep.substring(nSep + 2) : "").trim()
+                    if (nextType in ["speak", "whisper"] && nextVal) {
+                        String speechPart = (nextType == "whisper") ? "<amazon:effect name=\"whispered\">${nextVal}</amazon:effect>" : nextVal
+                        speak("<audio src=\"${ssmlUri}\"/> ${speechPart}", null, null, false)
+                        i++
+                        break
+                    }
+                }
+                playSoundByName(cmdVal)
+                if ((i + 1) < steps.size()) {
+                    List<String> rest = steps.subList(i + 1, steps.size()).collect { it }
+                    if (settings?.logEnable) log.debug "${device.displayName}: Waiting 2s after sound before remaining sequence step(s)"
+                    runIn(2, "runDelayedSequenceSteps", [data: [steps: rest]])
+                    return
+                }
                 break
             case "speak":
                 if (cmdVal) speak(cmdVal)

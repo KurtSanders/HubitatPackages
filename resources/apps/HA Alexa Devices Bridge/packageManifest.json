@@ -1,12 +1,12 @@
 {
   "packageName": "HA Alexa Devices Bridge",
   "author": "Kurt Sanders",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "minimumHEVersion": "2.3.0",
   "dateReleased": "2026-12-27",
   "documentationLink": "https://github.com/KurtSanders/HubitatPackages/blob/master/resources/apps/HA%20Alexa%20Devices%20Bridge/README.md",
   "licenseFile": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/LICENSE",
-  "releaseNotes": "v1.5.0: Added SSML & Whisper helpers (whisperSpeak, speakWithEmotion, speakSsml, whisper:: sequence step), Alarm/Timer/Reminder attributes (nextAlarm, nextTimer, nextReminder) synced via the shared WebSocket, expanded SOUND_MAP with verified HA doc IDs (laser_battle, shields_up), and opt-in Quiet-Hours guardrails (quietHoursAction, quietHoursStart/End, quietModes). HA script stays at [v1.2.0].",
+  "releaseNotes": "v1.5.1: Fixed 60-second WebSocket reconnect loop caused by async closing events on reconnect, routed SSML soundbank effects (laser_battle, shields_up) through notify.send_message <audio src=\"...\"/> instead of alexa_devices.send_sound, and combined/paced sound:: + speech/whisper sequence steps. HA script stays at [v1.2.0].",
   "apps": [
     {
       "id": "b7c4d912-3e58-4a1f-9c2d-7e8f1a2b3c4d",
@@ -15,7 +15,7 @@
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Manager.groovy",
       "required": true,
       "primary": true,
-      "version": "1.5.0"
+      "version": "1.5.1"
     }
   ],
   "drivers": [
@@ -25,7 +25,7 @@
       "namespace": "kurtsanders",
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Bridge.groovy",
       "required": true,
-      "version": "1.5.0"
+      "version": "1.5.1"
     },
     {
       "id": "d9e6f134-5a70-4c3b-9e4f-0a1b3c4d5e6f",
@@ -33,7 +33,7 @@
       "namespace": "kurtsanders",
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/HA_Alexa_Devices_Child.groovy",
       "required": true,
-      "version": "1.5.0"
+      "version": "1.5.1"
     }
   ]
 }

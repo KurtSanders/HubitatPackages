@@ -183,9 +183,11 @@ void connectWebSocket() {
         return
     }
 
+    state.wsIntentionalClose = true
     try {
         interfaces.webSocket.close()
     } catch (ignored) {}
+    state.wsIntentionalClose = false
 
     sendEvent(name: "wsStatus", value: "connecting")
     if (settings?.logEnable) log.debug "${device.displayName}: Connecting WebSocket to ${wsUrl}"
@@ -200,9 +202,11 @@ void connectWebSocket() {
 
 void disconnectWebSocket() {
     unschedule("reconnectWebSocket")
+    state.wsIntentionalClose = true
     try {
         interfaces.webSocket.close()
     } catch (ignored) {}
+    state.wsIntentionalClose = false
 }
 
 void reconnectWebSocket() {
@@ -221,9 +225,11 @@ private void scheduleReconnect() {
 void webSocketStatus(String status) {
     if (settings?.logEnable) log.debug "${device.displayName}: webSocketStatus -> ${status}"
     if (status?.startsWith("status: open")) {
+        unschedule("reconnectWebSocket")
         state.reconnectAttempt = 0
         sendEvent(name: "wsStatus", value: "connected")
     } else if (status?.startsWith("status: closing") || status?.startsWith("failure:")) {
+        if (state.wsIntentionalClose) return
         if (device.currentValue("wsStatus") != "auth_failed" && settings?.enableWebSocketSync != false) {
             sendEvent(name: "wsStatus", value: "disconnected")
             scheduleReconnect()
