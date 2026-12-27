@@ -12,32 +12,34 @@
 import groovy.transform.Field
 
 @Field static final Map<String, String> VOICE_CMD_MAP = [
-    playWeather        : "what is the weather",
-    playTraffic        : "how is the traffic",
-    playFlashBrief     : "play my flash briefing",
-    playFunFact        : "tell me a fun fact",
-    playGoodNews       : "tell me the good news",
-    playJoke           : "tell me a joke",
-    playSingASong      : "sing a song",
-    playTellStory      : "tell me a story",
-    playCalendarToday  : "what is on my calendar today",
+    playWeather         : "what is the weather",
+    playTraffic         : "how is the traffic",
+    playFlashBrief      : "play my flash briefing",
+    playFunFact         : "tell me a fun fact",
+    playGoodNews        : "tell me the good news",
+    playJoke            : "tell me a joke",
+    playSingASong       : "sing a song",
+    playTellStory       : "tell me a story",
+    playCalendarToday   : "what is on my calendar today",
     playCalendarTomorrow: "what is on my calendar tomorrow",
-    playCalendarNext   : "what is my next calendar event"
+    playCalendarNext    : "what is my next calendar event"
 ]
 
 @Field static final Map<String, String> INFO_SKILL_MAP = [
-    playWeather        : "weather",
-    playTraffic        : "traffic",
-    playFlashBrief     : "flash_briefing",
-    playFunFact        : "fun_fact",
-    playGoodNews       : "national_news"
+    playWeather   : "weather",
+    playTraffic   : "traffic",
+    playFlashBrief: "flash_briefing",
+    playFunFact   : "fun_fact",
+    playGoodNews  : "national_news"
 ]
 
-// Friendly shorthand -> verified Amazon Sound Library IDs for alexa_devices.send_sound.
+// Friendly shorthand -> verified Amazon Sound Library IDs from Home Assistant alexa_devices docs.
 // Raw amzn_sfx_* IDs and unmapped names are passed straight through to Home Assistant.
 @Field static final Map<String, String> SOUND_MAP = [
     doorbell      : "amzn_sfx_doorbell_chime_01",
-    doorbell_chime: "amzn_sfx_doorbell_chime_01"
+    doorbell_chime: "amzn_sfx_doorbell_chime_01",
+    laser_battle  : "amzn_sfx_scifi_laser_gun_battle_01",
+    shields_up    : "amzn_sfx_scifi_shields_up_01"
 ]
 
 metadata {
@@ -61,6 +63,9 @@ metadata {
         attribute "lastSpeakCmd", "string"
         attribute "lastUpdated", "string"
         attribute "mediaSource", "string"
+        attribute "nextAlarm", "string"
+        attribute "nextReminder", "string"
+        attribute "nextTimer", "string"
         attribute "onlineStatus", "string"
         attribute "status", "string"
         attribute "volume", "number"
@@ -111,14 +116,30 @@ metadata {
         command "parallelSpeakIgnoreDnd", [[name: "Message to Speak (Ignores Do Not Disturb)*", type: "STRING"]]
         command "voiceCmdAsText", [[name: "Voice Command as Text*", type: "STRING"]]
         command "playSoundByName", [[name: "Sound Name or ID*", type: "STRING", description: "e.g. doorbell or amzn_sfx_doorbell_chime_01"]]
-        command "executeSequenceCommand", [[name: "Sequence Command*", type: "STRING", description: "e.g. sound::rooster, volume::50, speak::Hello"]]
+        command "executeSequenceCommand", [[name: "Sequence Command*", type: "STRING", description: "e.g. sound::doorbell, volume::50, whisper::Hello"]]
         command "speakLastCalled", [[name: "Message to Speak*", type: "STRING"], [name: "Set Volume", type: "NUMBER"]]
         command "announceLastCalled", [[name: "Message to Announce*", type: "STRING"], [name: "Announcement Title", type: "STRING"]]
+        command "whisperSpeak", [[name: "Message to Whisper*", type: "STRING"], [name: "Set Volume", type: "NUMBER"]]
+        command "speakWithEmotion", [
+            [name: "Message*", type: "STRING"],
+            [name: "Emotion*", type: "ENUM", constraints: ["excited", "disappointed"]],
+            [name: "Intensity", type: "ENUM", constraints: ["low", "medium", "high"]],
+            [name: "Set Volume", type: "NUMBER"]
+        ]
+        command "speakSsml", [[name: "SSML Markup (inner or wrapped)*", type: "STRING"], [name: "Set Volume", type: "NUMBER"]]
     }
 
     preferences {
         input "logEnable", "bool", title: "Enable debug logging", defaultValue: true
         input "sendDevNotifAsAnnouncement", "bool", title: "Send deviceNotification as Announcement", defaultValue: false
+        input "quietHoursAction", "enum", title: "Quiet-Hours behavior for speak()", options: [
+            "off"    : "Disabled",
+            "whisper": "Automatically whisper",
+            "block"  : "Block speech (unless ignoreDnd)"
+        ], defaultValue: "off", required: false
+        input "quietHoursStart", "time", title: "Quiet-Hours start time (optional)", required: false
+        input "quietHoursEnd", "time", title: "Quiet-Hours end time (optional)", required: false
+        input "quietModes", "string", title: "Quiet Hubitat modes (optional, comma-separated e.g. Night, Sleep)", required: false
     }
 }
 
@@ -171,7 +192,7 @@ void refresh() {
 void syncStateFromHA(Map updates) {
     if (!updates) return
     boolean changed = false
-    ["level", "volume", "mute", "status", "doNotDisturb", "onlineStatus"].each { attr ->
+    ["level", "volume", "mute", "status", "doNotDisturb", "onlineStatus", "nextAlarm", "nextTimer", "nextReminder"].each { attr ->
         if (updates.containsKey(attr) && updates[attr] != null) {
             def nextVal = updates[attr]
             def curVal = device.currentValue(attr)
@@ -186,6 +207,27 @@ void syncStateFromHA(Map updates) {
     }
 }
 
+private boolean isQuietHours() {
+    String action = settings?.quietHoursAction?.toString() ?: "off"
+    if (action == "off") return false
+
+    if (settings?.quietModes) {
+        List<String> modes = settings.quietModes.toString().split(',').collect { it.trim().toLowerCase() }.findAll { it }
+        if (modes && location?.mode && modes.contains(location.mode.toLowerCase())) {
+            return true
+        }
+    }
+
+    if (settings?.quietHoursStart && settings?.quietHoursEnd) {
+        try {
+            return timeOfDayIsBetween(settings.quietHoursStart, settings.quietHoursEnd, new Date(), location.timeZone)
+        } catch (Exception e) {
+            if (settings?.logEnable) log.debug "${device.displayName}: Quiet-Hours time check failed: ${e.message}"
+        }
+    }
+    return false
+}
+
 // --- Speech & Notifications ---
 void speak(String msg, volume = null, String voice = null, Boolean ignoreDnd = false) {
     if (!msg) return
@@ -193,15 +235,28 @@ void speak(String msg, volume = null, String voice = null, Boolean ignoreDnd = f
         if (settings?.logEnable) log.debug "${device.displayName}: speak blocked by doNotDisturb"
         return
     }
+
+    String outMsg = msg
+    if (!ignoreDnd && isQuietHours()) {
+        String qAction = settings?.quietHoursAction?.toString() ?: "off"
+        if (qAction == "block") {
+            if (settings?.logEnable) log.debug "${device.displayName}: speak blocked by Quiet-Hours guardrail"
+            return
+        } else if (qAction == "whisper" && !outMsg.contains('name="whispered"')) {
+            outMsg = "<amazon:effect name=\"whispered\">${outMsg}</amazon:effect>"
+            if (settings?.logEnable) log.debug "${device.displayName}: Quiet-Hours auto-whisper applied"
+        }
+    }
+
     if (volume != null) setVolume(volume)
 
-    sendEvent(name: "lastSpeakCmd", value: msg, isStateChange: true)
+    sendEvent(name: "lastSpeakCmd", value: outMsg, isStateChange: true)
     if (parent) {
         if (settings?.logEnable) {
             String dndTag = ignoreDnd ? ", ignoreDnd=true" : ""
-            log.debug "${device.displayName}: speak('${msg}'${dndTag}) -> ${speakerEntityId()}"
+            log.debug "${device.displayName}: speak('${outMsg}'${dndTag}) -> ${speakerEntityId()}"
         }
-        parent.childSpeak(speakerEntityId(), msg, voice)
+        parent.childSpeak(speakerEntityId(), outMsg, voice)
     } else {
         log.warn "${device.displayName}: No parent bridge device found for speak()"
     }
@@ -357,6 +412,30 @@ void announceLastCalled(String msg, String title = null) {
     }
 }
 
+// --- SSML & Whisper Helpers ---
+void whisperSpeak(String msg, volume = null) {
+    if (!msg) return
+    String wrapped = "<amazon:effect name=\"whispered\">${msg}</amazon:effect>"
+    if (settings?.logEnable) log.debug "${device.displayName}: whisperSpeak('${msg}', volume=${volume})"
+    speak(wrapped, volume, null, false)
+}
+
+void speakWithEmotion(String msg, String emotion, String intensity = "medium", volume = null) {
+    if (!msg || !emotion) return
+    String cleanEmotion = emotion.toString().trim().toLowerCase()
+    String cleanIntensity = (intensity ?: "medium").toString().trim().toLowerCase()
+    String wrapped = "<amazon:emotion name=\"${cleanEmotion}\" intensity=\"${cleanIntensity}\">${msg}</amazon:emotion>"
+    if (settings?.logEnable) log.debug "${device.displayName}: speakWithEmotion('${msg}', emotion=${cleanEmotion}, intensity=${cleanIntensity}, volume=${volume})"
+    speak(wrapped, volume, null, false)
+}
+
+void speakSsml(String ssml, volume = null) {
+    if (!ssml) return
+    String inner = ssml.toString().trim().replaceAll(/(?is)^<speak>\s*/, "").replaceAll(/(?is)\s*<\/speak>$/, "")
+    if (settings?.logEnable) log.debug "${device.displayName}: speakSsml(volume=${volume})"
+    speak(inner, volume, null, false)
+}
+
 // --- Voice Commands ---
 void voiceCmdAsText(String cmd) {
     if (!cmd) return
@@ -397,6 +476,9 @@ void executeSequenceCommand(String sequence) {
                 break
             case "speak":
                 if (cmdVal) speak(cmdVal)
+                break
+            case "whisper":
+                if (cmdVal) whisperSpeak(cmdVal)
                 break
             case "announcement":
             case "announce":

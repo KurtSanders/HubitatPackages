@@ -157,20 +157,13 @@ private String buildWsUrl() {
 private Map<String, List> buildEntityToChildMap() {
     Map<String, List> mapping = [:]
     getChildDevices()?.each { child ->
-        String mpId = child.getDataValue("mediaPlayerEntityId")?.toString()?.trim()
-        String dndId = child.getDataValue("dndSwitchEntityId")?.toString()?.trim()
-        String evtId = child.getDataValue("eventEntityId")?.toString()?.trim()
-        if (mpId) {
-            if (!mapping[mpId]) mapping[mpId] = []
-            mapping[mpId] << [child: child, type: "media_player"]
-        }
-        if (dndId) {
-            if (!mapping[dndId]) mapping[dndId] = []
-            mapping[dndId] << [child: child, type: "dnd"]
-        }
-        if (evtId) {
-            if (!mapping[evtId]) mapping[evtId] = []
-            mapping[evtId] << [child: child, type: "event"]
+        [mediaPlayerEntityId: "media_player", dndSwitchEntityId: "dnd", eventEntityId: "event",
+         nextAlarmEntityId: "alarm", nextTimerEntityId: "timer", nextReminderEntityId: "reminder"].each { key, type ->
+            String eid = child.getDataValue(key)?.toString()?.trim()
+            if (eid) {
+                if (!mapping[eid]) mapping[eid] = []
+                mapping[eid] << [child: child, type: type]
+            }
         }
     }
     return mapping
@@ -406,6 +399,10 @@ private void applyEntityState(List targets, String entityId, String stateStr, Ma
             else if (st == "off") updates.doNotDisturb = "false"
         } else if (kind == "event" && stateStr != null) {
             handleLastCalledEvent(child, entityId, stateStr, attrs)
+        } else if (kind in ["alarm", "timer", "reminder"] && stateStr != null) {
+            String clean = (stateStr.toLowerCase() in ["unavailable", "unknown", "none"]) ? "none" : stateStr
+            String attrName = (kind == "alarm") ? "nextAlarm" : ((kind == "timer") ? "nextTimer" : "nextReminder")
+            updates[attrName] = clean
         }
 
         if (updates) {
@@ -513,6 +510,15 @@ void createChildSpeaker(String label, String entityId, Map meta = [:]) {
         if (meta?.event_entity_id) {
             child.updateDataValue("eventEntityId", meta.event_entity_id.toString())
         }
+        if (meta?.next_alarm_entity_id) {
+            child.updateDataValue("nextAlarmEntityId", meta.next_alarm_entity_id.toString())
+        }
+        if (meta?.next_timer_entity_id) {
+            child.updateDataValue("nextTimerEntityId", meta.next_timer_entity_id.toString())
+        }
+        if (meta?.next_reminder_entity_id) {
+            child.updateDataValue("nextReminderEntityId", meta.next_reminder_entity_id.toString())
+        }
     }
     updateChildCount()
 }
@@ -547,6 +553,9 @@ void syncFromHubFile(String fileName = null) {
                     if (item?.media_player_entity_id) existing.updateDataValue("mediaPlayerEntityId", item.media_player_entity_id.toString())
                     if (item?.dnd_switch_entity_id) existing.updateDataValue("dndSwitchEntityId", item.dnd_switch_entity_id.toString())
                     if (item?.event_entity_id) existing.updateDataValue("eventEntityId", item.event_entity_id.toString())
+                    if (item?.next_alarm_entity_id) existing.updateDataValue("nextAlarmEntityId", item.next_alarm_entity_id.toString())
+                    if (item?.next_timer_entity_id) existing.updateDataValue("nextTimerEntityId", item.next_timer_entity_id.toString())
+                    if (item?.next_reminder_entity_id) existing.updateDataValue("nextReminderEntityId", item.next_reminder_entity_id.toString())
                     skipped++
                 } else {
                     String rawName = (item?.name ?: eid).toString()
@@ -557,10 +566,13 @@ void syncFromHubFile(String fileName = null) {
                         .replaceAll(/^HA Alexa\s*-\s*/, "")
                         .trim()
                     createChildSpeaker("HA Alexa - ${cleanLabel ?: eid}", eid, [
-                        announce_entity_id    : item?.announce_entity_id,
-                        media_player_entity_id: item?.media_player_entity_id,
-                        dnd_switch_entity_id  : item?.dnd_switch_entity_id,
-                        event_entity_id       : item?.event_entity_id
+                        announce_entity_id      : item?.announce_entity_id,
+                        media_player_entity_id  : item?.media_player_entity_id,
+                        dnd_switch_entity_id    : item?.dnd_switch_entity_id,
+                        event_entity_id         : item?.event_entity_id,
+                        next_alarm_entity_id    : item?.next_alarm_entity_id,
+                        next_timer_entity_id    : item?.next_timer_entity_id,
+                        next_reminder_entity_id : item?.next_reminder_entity_id
                     ])
                     created++
                 }

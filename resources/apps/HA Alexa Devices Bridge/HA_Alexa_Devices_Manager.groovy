@@ -1000,6 +1000,9 @@ void exportSpeakersFromHA() {
   {% set media_players = ents | select('match', '^media_player\\.') | list %}
   {% set dnd_switches = ents | select('match', '^switch\\..*_do_not_disturb$') | list %}
   {% set event_entities = ents | select('match', '^event\\.') | list %}
+  {% set alarm_sensors = ents | select('match', '^sensor\\..*_next_alarm(_\\d+)?$') | list %}
+  {% set timer_sensors = ents | select('match', '^sensor\\..*_next_timer(_\\d+)?$') | list %}
+  {% set reminder_sensors = ents | select('match', '^sensor\\..*_next_reminder(_\\d+)?$') | list %}
   {% set speak_notifiers = ents | select('match', '^notify\\..*_speak$') | list %}
   {% set announce_notifiers = ents | select('match', '^notify\\..*_announce$') | list %}
   {% set ns = namespace(items=[]) %}
@@ -1010,6 +1013,9 @@ void exportSpeakersFromHA() {
       {% set mp_match = '' if is_standalone_group else (media_players | select('search', base_name) | first | default('')) %}
       {% set dnd_match = '' if is_standalone_group else (dnd_switches | select('search', base_name) | first | default('')) %}
       {% set evt_match = '' if is_standalone_group else (event_entities | select('search', base_name) | first | default('')) %}
+      {% set alarm_match = '' if is_standalone_group else (alarm_sensors | select('search', base_name) | first | default('')) %}
+      {% set timer_match = '' if is_standalone_group else (timer_sensors | select('search', base_name) | first | default('')) %}
+      {% set reminder_match = '' if is_standalone_group else (reminder_sensors | select('search', base_name) | first | default('')) %}
       {% set ann_match = eid if eid.endswith('_announce') else (announce_notifiers | select('equalto', 'notify.' ~ base_name ~ '_announce') | first | default('')) %}
       {% set entry = {
         'name': state_attr(eid, 'friendly_name') or eid,
@@ -1026,6 +1032,15 @@ void exportSpeakersFromHA() {
       {% endif %}
       {% if evt_match %}
         {% set entry = entry | combine({'event_entity_id': evt_match}) %}
+      {% endif %}
+      {% if alarm_match %}
+        {% set entry = entry | combine({'next_alarm_entity_id': alarm_match}) %}
+      {% endif %}
+      {% if timer_match %}
+        {% set entry = entry | combine({'next_timer_entity_id': timer_match}) %}
+      {% endif %}
+      {% if reminder_match %}
+        {% set entry = entry | combine({'next_reminder_entity_id': reminder_match}) %}
       {% endif %}
       {% set ns.items = ns.items + [entry] %}
     {% endif %}
@@ -1103,10 +1118,13 @@ void handleTemplateExportResponse(resp, data) {
             String cleanName = cleanSpeakerLabel(item?.name?.toString()) ?: eid
             speakerMap[eid] = cleanName
             speakerMeta[eid] = [
-                announce_entity_id    : item?.announce_entity_id?.toString()?.trim() ?: "",
-                media_player_entity_id: item?.media_player_entity_id?.toString()?.trim() ?: "",
-                dnd_switch_entity_id  : item?.dnd_switch_entity_id?.toString()?.trim() ?: "",
-                event_entity_id       : item?.event_entity_id?.toString()?.trim() ?: ""
+                announce_entity_id      : item?.announce_entity_id?.toString()?.trim() ?: "",
+                media_player_entity_id  : item?.media_player_entity_id?.toString()?.trim() ?: "",
+                dnd_switch_entity_id    : item?.dnd_switch_entity_id?.toString()?.trim() ?: "",
+                event_entity_id         : item?.event_entity_id?.toString()?.trim() ?: "",
+                next_alarm_entity_id    : item?.next_alarm_entity_id?.toString()?.trim() ?: "",
+                next_timer_entity_id    : item?.next_timer_entity_id?.toString()?.trim() ?: "",
+                next_reminder_entity_id : item?.next_reminder_entity_id?.toString()?.trim() ?: ""
             ]
         }
         state.availableSpeakers = speakerMap
@@ -1174,6 +1192,9 @@ void applySelectedSpeakers() {
             if (m.media_player_entity_id) existing.updateDataValue("mediaPlayerEntityId", m.media_player_entity_id)
             if (m.dnd_switch_entity_id) existing.updateDataValue("dndSwitchEntityId", m.dnd_switch_entity_id)
             if (m.event_entity_id) existing.updateDataValue("eventEntityId", m.event_entity_id)
+            if (m.next_alarm_entity_id) existing.updateDataValue("nextAlarmEntityId", m.next_alarm_entity_id)
+            if (m.next_timer_entity_id) existing.updateDataValue("nextTimerEntityId", m.next_timer_entity_id)
+            if (m.next_reminder_entity_id) existing.updateDataValue("nextReminderEntityId", m.next_reminder_entity_id)
         }
     }
 
