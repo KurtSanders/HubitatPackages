@@ -1174,4 +1174,10 @@ void applySelectedSpeakers() {
     log.info msg
     state.lastApplyStatus = msg
     state.lastStatus = msg
+
+    try {
+        bridge.refreshWebSocketSubscriptions()
+    } catch (Exception e) {
+        if (settings?.logEnable) log.debug "Could not refresh bridge WebSocket subscriptions: ${e.message}"
+    }
 }

@@ -17,7 +17,7 @@ metadata {
         name: "HA Alexa Devices Bridge",
         namespace: "kurtsanders",
         author: "SanderSoft",
-        description: "Parent bridge driver routing Hubitat Alexa child speaker commands to Home Assistant's unified script.hubitat_alexa_bridge."
+        description: "Parent bridge driver routing Hubitat Alexa child speaker commands to Home Assistant's unified script.hubitat_alexa_bridge with two-way WebSocket/REST state sync."
     ) {
         capability "Refresh"
 
@@ -25,12 +25,15 @@ metadata {
         attribute "lastError", "string"
         attribute "lastStatus", "string"
         attribute "lastSync", "string"
+        attribute "wsStatus", "string"
 
         command "syncFromHubFile", [[name: "JSON Filename", type: "STRING", description: "Defaults to ha_alexa_speakers.json"]]
         command "createChildSpeaker", [
             [name: "Speaker Label*", type: "STRING", description: "Display label (e.g. HA Alexa - Papa Theater)"],
             [name: "Notify Entity ID*", type: "STRING", description: "e.g. notify.home_theater_papa_theater_speak"]
         ]
+        command "reconnectWebSocket"
+        command "syncStatesNow"
     }
 
     preferences {
@@ -38,6 +41,13 @@ metadata {
         input "haToken", "password", title: "Home Assistant Long-Lived Access Token", required: true
         input "haScriptEntity", "string", title: "HA Bridge Script Entity ID", defaultValue: "script.hubitat_alexa_bridge", required: true
         input "jsonFileName", "string", title: "Default File Manager JSON Filename", defaultValue: "ha_alexa_speakers.json", required: false
+        input "enableWebSocketSync", "bool", title: "Enable real-time WebSocket state sync (volume, mute, status, DND)", defaultValue: true
+        input "pollInterval", "enum", title: "Fallback REST polling interval (optional)", options: [
+            "0": "Disabled (WebSocket / manual Refresh only)",
+            "5": "Every 5 minutes",
+            "15": "Every 15 minutes",
+            "30": "Every 30 minutes"
+        ], defaultValue: "0", required: false
         input "logEnable", "bool", title: "Enable debug logging (auto-disables in 30 min)", defaultValue: true
     }
 }
@@ -50,13 +60,35 @@ void updated() {
     initialize()
 }
 
+void uninstalled() {
+    unschedule()
+    disconnectWebSocket()
+}
+
 void initialize() {
+    unschedule("reconnectWebSocket")
+    unschedule("pollStates")
+
     if (settings?.logEnable) {
         runIn(1800, "logsOff")
     } else {
         unschedule("logsOff")
     }
+
     updateChildCount()
+
+    Integer pollMin = (settings?.pollInterval ?: "0").toString().toInteger()
+    if (pollMin == 5) runEvery5Minutes("pollStates")
+    else if (pollMin == 15) runEvery15Minutes("pollStates")
+    else if (pollMin == 30) runEvery30Minutes("pollStates")
+
+    if (settings?.enableWebSocketSync != false) {
+        state.reconnectAttempt = 0
+        connectWebSocket()
+    } else {
+        disconnectWebSocket()
+        sendEvent(name: "wsStatus", value: "disabled")
+    }
 }
 
 void logsOff() {
@@ -66,6 +98,7 @@ void logsOff() {
 
 void refresh() {
     updateChildCount()
+    syncStatesNow()
     String ts = new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone)
     sendEvent(name: "lastSync", value: ts)
     if (settings?.logEnable) log.debug "${device.displayName}: Refreshed (${getChildDevices()?.size() ?: 0} child speakers)"
@@ -73,6 +106,13 @@ void refresh() {
 
 void childInitiatedRefresh() {
     refresh()
+}
+
+void refreshWebSocketSubscriptions() {
+    if (settings?.enableWebSocketSync != false) {
+        state.reconnectAttempt = 0
+        connectWebSocket()
+    }
 }
 
 private void updateChildCount() {
@@ -92,6 +132,273 @@ private String scriptServiceSlug() {
 
 private String buildDni(String entityId) {
     return "${device.id}-ha-alexa-${entityId.trim()}"
+}
+
+private String buildWsUrl() {
+    String base = settings?.haBaseUrl?.toString()?.trim()?.replaceAll('/+$', '')
+    if (!base) return null
+    String wsBase = base
+        .replaceFirst(/^https:\/\//, "wss://")
+        .replaceFirst(/^http:\/\//, "ws://")
+    if (!wsBase.startsWith("ws://") && !wsBase.startsWith("wss://")) {
+        wsBase = "ws://${wsBase}"
+    }
+    return "${wsBase}/api/websocket"
+}
+
+private Map<String, List> buildEntityToChildMap() {
+    Map<String, List> mapping = [:]
+    getChildDevices()?.each { child ->
+        String mpId = child.getDataValue("mediaPlayerEntityId")?.toString()?.trim()
+        String dndId = child.getDataValue("dndSwitchEntityId")?.toString()?.trim()
+        if (mpId) {
+            if (!mapping[mpId]) mapping[mpId] = []
+            mapping[mpId] << [child: child, type: "media_player"]
+        }
+        if (dndId) {
+            if (!mapping[dndId]) mapping[dndId] = []
+            mapping[dndId] << [child: child, type: "dnd"]
+        }
+    }
+    return mapping
+}
+
+// --- WebSocket Two-Way State Sync ---
+void connectWebSocket() {
+    if (settings?.enableWebSocketSync == false) {
+        sendEvent(name: "wsStatus", value: "disabled")
+        return
+    }
+    String wsUrl = buildWsUrl()
+    String token = settings?.haToken?.toString()?.trim()
+    if (!wsUrl || !token) {
+        sendEvent(name: "wsStatus", value: "disconnected")
+        if (settings?.logEnable) log.debug "${device.displayName}: Skipping WebSocket connect (missing HA URL or token)"
+        return
+    }
+
+    try {
+        interfaces.webSocket.close()
+    } catch (ignored) {}
+
+    sendEvent(name: "wsStatus", value: "connecting")
+    if (settings?.logEnable) log.debug "${device.displayName}: Connecting WebSocket to ${wsUrl}"
+    try {
+        interfaces.webSocket.connect(wsUrl, pingInterval: 30)
+    } catch (Exception e) {
+        log.warn "${device.displayName}: WebSocket connect failed: ${e.message}"
+        sendEvent(name: "wsStatus", value: "disconnected")
+        scheduleReconnect()
+    }
+}
+
+void disconnectWebSocket() {
+    unschedule("reconnectWebSocket")
+    try {
+        interfaces.webSocket.close()
+    } catch (ignored) {}
+}
+
+void reconnectWebSocket() {
+    connectWebSocket()
+}
+
+private void scheduleReconnect() {
+    if (settings?.enableWebSocketSync == false) return
+    int attempt = ((state.reconnectAttempt ?: 0) as int) + 1
+    state.reconnectAttempt = attempt
+    int delaySec = (attempt == 1) ? 5 : ((attempt == 2) ? 15 : ((attempt == 3) ? 30 : 60))
+    if (settings?.logEnable) log.debug "${device.displayName}: Scheduling WebSocket reconnect #${attempt} in ${delaySec}s"
+    runIn(delaySec, "reconnectWebSocket")
+}
+
+void webSocketStatus(String status) {
+    if (settings?.logEnable) log.debug "${device.displayName}: webSocketStatus -> ${status}"
+    if (status?.startsWith("status: open")) {
+        state.reconnectAttempt = 0
+        sendEvent(name: "wsStatus", value: "connected")
+    } else if (status?.startsWith("status: closing") || status?.startsWith("failure:")) {
+        if (device.currentValue("wsStatus") != "auth_failed" && settings?.enableWebSocketSync != false) {
+            sendEvent(name: "wsStatus", value: "disconnected")
+            scheduleReconnect()
+        }
+    }
+}
+
+void parse(String message) {
+    if (!message) return
+    try {
+        def json = new JsonSlurper().parseText(message)
+        String msgType = json?.type?.toString()
+
+        if (msgType == "auth_required") {
+            String token = settings?.haToken?.toString()?.trim()
+            if (settings?.logEnable) log.debug "${device.displayName}: WS auth_required -> sending token"
+            interfaces.webSocket.sendMessage(JsonOutput.toJson([
+                type        : "auth",
+                access_token: token
+            ]))
+        } else if (msgType == "auth_ok") {
+            state.reconnectAttempt = 0
+            sendEvent(name: "wsStatus", value: "connected")
+            subscribeToChildEntities()
+        } else if (msgType == "auth_invalid") {
+            log.warn "${device.displayName}: HA WebSocket auth_invalid — check Long-Lived Access Token"
+            sendEvent(name: "wsStatus", value: "auth_failed")
+            setError("WebSocket auth failed: invalid HA Long-Lived Access Token")
+            disconnectWebSocket()
+        } else if (msgType == "event" && json?.event) {
+            handleWsEvent(json.event as Map)
+        } else if (msgType == "result" && json?.success == false) {
+            log.warn "${device.displayName}: HA WebSocket command error: ${json?.error}"
+        }
+    } catch (Exception e) {
+        if (settings?.logEnable) log.debug "${device.displayName}: WS parse error: ${e.message}"
+    }
+}
+
+private void subscribeToChildEntities() {
+    Map<String, List> entityMap = buildEntityToChildMap()
+    List<String> entityIds = entityMap.keySet().toList().sort()
+    if (!entityIds) {
+        if (settings?.logEnable) log.debug "${device.displayName}: No media_player/DND entities found on children to subscribe to"
+        return
+    }
+    int subId = ((state.wsSubId ?: 0) as int) + 1
+    state.wsSubId = subId
+    Map subMsg = [
+        id        : subId,
+        type      : "subscribe_entities",
+        entity_ids: entityIds
+    ]
+    if (settings?.logEnable) log.debug "${device.displayName}: Subscribing to ${entityIds.size()} HA entities via WebSocket"
+    interfaces.webSocket.sendMessage(JsonOutput.toJson(subMsg))
+}
+
+private void handleWsEvent(Map event) {
+    Map<String, List> entityMap = buildEntityToChildMap()
+    if (!entityMap) return
+
+    // Initial snapshot ("a" = add)
+    if (event.a instanceof Map) {
+        (event.a as Map).each { eid, data ->
+            if (entityMap.containsKey(eid) && data instanceof Map) {
+                applyEntityState(entityMap[eid], eid.toString(), data.s?.toString(), (data.a instanceof Map ? (data.a as Map) : [:]))
+            }
+        }
+        sendEvent(name: "lastSync", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
+    }
+
+    // Incremental delta updates ("c" = change)
+    if (event.c instanceof Map) {
+        boolean anyApplied = false
+        (event.c as Map).each { eid, diff ->
+            if (entityMap.containsKey(eid) && diff instanceof Map && diff["+"] instanceof Map) {
+                Map added = diff["+"] as Map
+                String stateVal = added.containsKey("s") ? added.s?.toString() : null
+                Map attrsVal = (added.a instanceof Map) ? (added.a as Map) : [:]
+                applyEntityState(entityMap[eid], eid.toString(), stateVal, attrsVal)
+                anyApplied = true
+            }
+        }
+        if (anyApplied) {
+            sendEvent(name: "lastSync", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
+        }
+    }
+}
+
+// --- Fallback REST State Polling ---
+void pollStates() {
+    syncStatesNow()
+}
+
+void syncStatesNow() {
+    String base = settings?.haBaseUrl?.toString()?.trim()?.replaceAll('/+$', '')
+    String token = settings?.haToken?.toString()?.trim()
+    if (!base || !token) return
+
+    Map<String, List> entityMap = buildEntityToChildMap()
+    if (!entityMap) return
+
+    Map params = [
+        uri        : "${base}/api/states",
+        headers    : [
+            "Authorization": "Bearer ${token}",
+            "Content-Type" : "application/json"
+        ],
+        contentType: "application/json",
+        timeout    : 10
+    ]
+    if (settings?.logEnable) log.debug "${device.displayName}: Fetching HA /api/states for ${entityMap.size()} mapped entities"
+    asynchttpGet("handleStatesPollResponse", params)
+}
+
+void handleStatesPollResponse(resp, data) {
+    int code = resp?.status ?: 0
+    if (!(code in [200, 201])) {
+        if (settings?.logEnable) log.debug "${device.displayName}: REST state sync failed (HTTP ${code})"
+        return
+    }
+    try {
+        def list = new JsonSlurper().parseText(resp?.data?.toString() ?: "[]")
+        if (!(list instanceof List)) return
+        Map<String, List> entityMap = buildEntityToChildMap()
+        int matched = 0
+        list.each { item ->
+            String eid = item?.entity_id?.toString()
+            if (eid && entityMap.containsKey(eid)) {
+                applyEntityState(entityMap[eid], eid, item?.state?.toString(), (item?.attributes instanceof Map ? (item.attributes as Map) : [:]))
+                matched++
+            }
+        }
+        sendEvent(name: "lastSync", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
+        if (settings?.logEnable) log.debug "${device.displayName}: REST state sync updated ${matched} entities"
+    } catch (Exception e) {
+        if (settings?.logEnable) log.debug "${device.displayName}: REST state sync parse error: ${e.message}"
+    }
+}
+
+private void applyEntityState(List targets, String entityId, String stateStr, Map attrs) {
+    Map updates = [:]
+    targets.each { entry ->
+        def child = entry.child
+        String kind = entry.type
+        if (!child) return
+
+        if (kind == "media_player") {
+            if (stateStr != null) {
+                String st = stateStr.toLowerCase()
+                if (st in ["unavailable", "unknown"]) {
+                    updates.onlineStatus = "offline"
+                } else {
+                    updates.onlineStatus = "online"
+                    if (st == "playing") updates.status = "playing"
+                    else if (st == "paused") updates.status = "paused"
+                    else updates.status = "stopped"
+                }
+            }
+            if (attrs?.containsKey("volume_level") && attrs.volume_level != null) {
+                try {
+                    Integer vol = Math.max(0, Math.min(100, Math.round((attrs.volume_level as BigDecimal) * 100) as int))
+                    updates.volume = vol
+                    updates.level = vol
+                } catch (ignored) {}
+            }
+            if (attrs?.containsKey("is_volume_muted") && attrs.is_volume_muted != null) {
+                updates.mute = (attrs.is_volume_muted == true) ? "muted" : "unmuted"
+            }
+        } else if (kind == "dnd" && stateStr != null) {
+            String st = stateStr.toLowerCase()
+            if (st == "on") updates.doNotDisturb = "true"
+            else if (st == "off") updates.doNotDisturb = "false"
+        }
+
+        if (updates) {
+            if (settings?.logEnable) log.debug "${device.displayName}: Sync ${entityId} -> ${child.displayName}: ${updates}"
+            child.syncStateFromHA(updates)
+        }
+        updates = [:]
+    }
 }
 
 // --- Child Device Provisioning ---
@@ -183,6 +490,7 @@ void syncFromHubFile(String fileName = null) {
             sendEvent(name: "lastStatus", value: summary)
             sendEvent(name: "lastSync", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
             updateChildCount()
+            refreshWebSocketSubscriptions()
         }
     } catch (Exception e) {
         setError("File Sync Error (${target}): ${e.message}")

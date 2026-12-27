@@ -166,6 +166,24 @@ void refresh() {
     parent?.childInitiatedRefresh()
 }
 
+void syncStateFromHA(Map updates) {
+    if (!updates) return
+    boolean changed = false
+    ["level", "volume", "mute", "status", "doNotDisturb", "onlineStatus"].each { attr ->
+        if (updates.containsKey(attr) && updates[attr] != null) {
+            def nextVal = updates[attr]
+            def curVal = device.currentValue(attr)
+            if (curVal?.toString() != nextVal.toString()) {
+                sendEvent(name: attr, value: nextVal)
+                changed = true
+            }
+        }
+    }
+    if (changed) {
+        sendEvent(name: "lastUpdated", value: new Date().format("MMM d, yyyy - h:mm:ss a", location.timeZone))
+    }
+}
+
 // --- Speech & Notifications ---
 void speak(String msg, volume = null, String voice = null, Boolean ignoreDnd = false) {
     if (!msg) return
