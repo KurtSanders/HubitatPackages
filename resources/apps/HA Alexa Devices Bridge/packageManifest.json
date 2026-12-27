@@ -6,7 +6,7 @@
   "dateReleased": "2026-12-27",
   "documentationLink": "https://github.com/KurtSanders/HubitatPackages/blob/master/resources/apps/HA%20Alexa%20Devices%20Bridge/README.md",
   "licenseFile": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/master/LICENSE",
-  "releaseNotes": "v1.5.1: Fixed 60-second WebSocket reconnect loop caused by async closing events on reconnect, routed SSML soundbank effects (laser_battle, shields_up) through notify.send_message <audio src=\"...\"/> instead of alexa_devices.send_sound, and combined/paced sound:: + speech/whisper sequence steps. HA script stays at [v1.2.0].",
+  "releaseNotes": "v1.5.1: Fixed 60-second WebSocket reconnect loop caused by async closing events on reconnect, routed SSML soundbank effect (laser_battle) through notify.send_message <audio src=\"...\"/> instead of alexa_devices.send_sound, removed broken shields_up ID, combined/paced sound:: + speech/whisper sequence steps, and replaced timeOfDayIsBetween() with driver-safe minute-of-day Quiet-Hours window matching (supports overnight ranges). HA script stays at [v1.2.0].",
   "apps": [
     {
       "id": "b7c4d912-3e58-4a1f-9c2d-7e8f1a2b3c4d",

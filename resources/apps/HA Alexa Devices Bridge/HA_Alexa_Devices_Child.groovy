@@ -42,8 +42,7 @@ import groovy.transform.Field
 
 // SSML soundbank URIs played via notify.send_message <audio src="..."/>.
 @Field static final Map<String, String> SSML_SOUND_MAP = [
-    laser_battle: "soundbank://soundlibrary/scifi/amzn_sfx_scifi_laser_gun_battle_01",
-    shields_up  : "soundbank://soundlibrary/scifi/amzn_sfx_scifi_shields_up_01"
+    laser_battle: "soundbank://soundlibrary/scifi/amzn_sfx_scifi_laser_gun_battle_01"
 ]
 
 metadata {
@@ -224,7 +223,17 @@ private boolean isQuietHours() {
 
     if (settings?.quietHoursStart && settings?.quietHoursEnd) {
         try {
-            return timeOfDayIsBetween(settings.quietHoursStart, settings.quietHoursEnd, new Date(), location.timeZone)
+            def tz = location.timeZone ?: TimeZone.getDefault()
+            Date startDt = toDateTime(settings.quietHoursStart.toString())
+            Date endDt = toDateTime(settings.quietHoursEnd.toString())
+            Date nowDt = new Date()
+            int startMin = (startDt.format("HH", tz) as int) * 60 + (startDt.format("mm", tz) as int)
+            int endMin   = (endDt.format("HH", tz) as int) * 60 + (endDt.format("mm", tz) as int)
+            int nowMin   = (nowDt.format("HH", tz) as int) * 60 + (nowDt.format("mm", tz) as int)
+            if (startMin == endMin) return false
+            return (startMin < endMin)
+                ? (nowMin >= startMin && nowMin < endMin)
+                : (nowMin >= startMin || nowMin < endMin)
         } catch (Exception e) {
             if (settings?.logEnable) log.debug "${device.displayName}: Quiet-Hours time check failed: ${e.message}"
         }
