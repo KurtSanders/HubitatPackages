@@ -11,7 +11,7 @@
 
 import groovy.transform.Field
 
-@Field static final String DRIVER_VERSION = "1.5.1"
+@Field static final String DRIVER_VERSION = "1.5.2"
 
 @Field static final Map<String, String> VOICE_CMD_MAP = [
     playWeather         : "what is the weather",
@@ -624,6 +624,7 @@ void mute() {
 }
 
 void unmute() {
+    if (device.currentValue("mute") != "muted" && state.muteLevel == null) return
     Integer target = (state.muteLevel != null) ? (state.muteLevel as Integer) : 30
     state.remove("muteLevel")
     setVolume(target)

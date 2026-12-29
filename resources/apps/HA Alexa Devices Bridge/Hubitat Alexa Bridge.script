@@ -1,5 +1,7 @@
 alias: Hubitat Alexa Bridge
-description: Unified dispatcher for Hubitat HA Alexa Devices Bridge [v1.2.0]
+description: Unified dispatcher for Hubitat HA Alexa Devices Bridge [v1.2.1]
+mode: queued
+max: 25
 fields:
   mode:
     description: "speak | announce | info_skill | text_command | set_volume | set_dnd | send_sound"

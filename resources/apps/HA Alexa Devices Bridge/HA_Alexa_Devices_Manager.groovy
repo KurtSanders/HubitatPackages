@@ -13,8 +13,8 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.transform.Field
 
-@Field static final String APP_VERSION = "1.5.1"
-@Field static final String REQUIRED_SCRIPT_VERSION = "1.2.0"
+@Field static final String APP_VERSION = "1.5.2"
+@Field static final String REQUIRED_SCRIPT_VERSION = "1.2.1"
 @Field static final List<String> REQUIRED_SCRIPT_FIELDS = [
     "mode", "entity_id", "message", "title", "info_skill", "text_command", "volume", "dnd_enabled", "sound"
 ]
@@ -631,6 +631,8 @@ void installOrUpdateHaScript() {
     Map scriptConfig = [
         alias      : "Hubitat Alexa Bridge",
         description: "Unified dispatcher for Hubitat HA Alexa Devices Bridge [v${REQUIRED_SCRIPT_VERSION}]",
+        mode       : "queued",
+        max        : 25,
         fields     : [
             mode        : [description: "speak | announce | info_skill | text_command | set_volume | set_dnd | send_sound", required: true],
             entity_id   : [description: "Target notify.*_speak (or notify.*_announce / notify.everywhere_announce) entity_id", required: true],

@@ -13,7 +13,7 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.transform.Field
 
-@Field static final String DRIVER_VERSION = "1.5.1"
+@Field static final String DRIVER_VERSION = "1.5.2"
 
 metadata {
     definition(
