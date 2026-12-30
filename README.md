@@ -11,6 +11,7 @@
 
 ### 📦 Available Packages
 
+* 🔐 **[AlarmDecoder Pro](https://github.com/KurtSanders/Hubitat-AlarmDecoder-Pro#readme)** — Modernized, low-overhead Hubitat integration for Honeywell Vista (ADEMCO) and DSC alarm panels via AlarmDecoder, with webapp zone sync, RFX serial auto-learning, low-battery alerts, and color-coded Dashboard status.
 * 🚨 **[Alexa Ring Location & Dashboard Sync](https://github.com/KurtSanders/Hubitat-Ring-Alarm-Display-Dashboard#readme)** — Syncs Ring Alarm modes from Alexa virtual switches (or Ring Location) to a color-coded Hubitat Dashboard tile.
 * 🌦️ **[Ambient Weather Station](https://github.com/KurtSanders/STAmbientWeather#readme)** — Integrates internet-connected Ambient Weather stations into Hubitat for weather, temperature, and humidity monitoring.
 * 🔋 **[Battery Level Watcher](https://github.com/KurtSanders/HubitatPackages/tree/master/resources/apps/Battery%20Level%20Watcher#readme)** — Monitors battery-powered devices with a summary dashboard and configurable low-battery alert thresholds.
