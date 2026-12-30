@@ -17,6 +17,20 @@
       "id": "e2e6903b-cfa3-463c-901f-ed9364212df2"
     },
     {
+      "name": "AlarmDecoder Pro",
+      "category": "Safety & Security",
+      "location": "https://raw.githubusercontent.com/KurtSanders/Hubitat-AlarmDecoder-Pro/refs/heads/main/packageManifest.json",
+      "description": "Modernized, low-overhead Hubitat integration for Honeywell Vista (ADEMCO) and DSC alarm panels via AlarmDecoder.",
+      "tags": [
+        "Safety & Security",
+        "Monitoring",
+        "LAN",
+        "Integrations",
+        "Dashboards"
+      ],
+      "id": "9d4e2a1b-7c8f-4e6a-b5d3-2f1c0e9a8b7d"
+    },
+    {
       "name": "HA Alexa Devices Bridge",
       "category": "Integrations",
       "location": "https://raw.githubusercontent.com/KurtSanders/HubitatPackages/refs/heads/master/resources/apps/HA%20Alexa%20Devices%20Bridge/packageManifest.json",
